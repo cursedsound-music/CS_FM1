@@ -211,10 +211,11 @@ static __attribute__((noinline)) void live_tick(uint32_t n)
         perf_solo = live_qsolo;
     }
     if (song.playing) {                               /* (0.21.0) GLIDE: RAMP and WANDER from the sample clock */
-        uint64_t span = (uint64_t)LV2_SPAN(cos_lv2) * 16u * div_samples(2);
-        gl_ramp = (int32_t)(((uint64_t)(ms_clock % span) * 32767u) / span);   /* (up across the span, again from 0:
-                                                         * a phrase-long rise) */
-        gl_wander = (int32_t)(((uint64_t)ms_clock * 2048u) / span);   /* (a point every 256: an eighth of the span) */
+        uint32_t span = LV2_SPAN(cos_lv2) * 16u * div_samples(2);   /* (128 bars at 20 BPM: ~170 M samples, in 32 bits;
+                                                         * no 64-bit division on the device) */
+        int32_t r = (int32_t)((ms_clock % span) / ((span >> 15) + 1u));
+        gl_ramp = r > 32767 ? 32767 : r;                 /* (up across the span, again from 0: a phrase-long rise) */
+        gl_wander = (int32_t)(ms_clock / ((span >> 11) + 1u));   /* (a point every 256: an eighth of the span) */
     } else
         gl_ramp = 0;
     if (LV2_VAR(cos_lv2) && song.playing && half && !fill_on && !fill_req &&   /* (0.21.0) VARIANT: the bar before every 4th
