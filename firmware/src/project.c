@@ -554,6 +554,23 @@ static __attribute__((noinline)) uint32_t proj_dp(project_t *q, const uint8_t *b
     return n;
 }
 
+/* (cursed-os 0.21.0) the delay's BLUR: 'B' 'L' and its value, when set (the last block: a project without it, or saved
+ * before, opens at 0, as before) */
+static __attribute__((noinline)) uint32_t proj_bl(project_t *q, const uint8_t *bc, uint32_t pos, uint32_t room)
+{
+    uint8_t *b = (uint8_t *)(uintptr_t)bc;
+    if (!room) {
+        if (!q->g[G_DBLUR]) return 0;
+        if (b) { b[pos] = 'B'; b[pos + 1u] = 'L'; b[pos + 2u] = (uint8_t)clamp(q->g[G_DBLUR], 0, 100); }
+        return 3u;
+    }
+    q->g[G_DBLUR] = 0;
+    if (pos + 3u > room || b[pos] != 'B' || b[pos + 1u] != 'L')
+        return 0;
+    q->g[G_DBLUR] = (int16_t)(b[pos + 2u] > 100u ? 100u : b[pos + 2u]);
+    return 3u;
+}
+
 /* (p9) the master's EQ: 'E' 'Q' and its four gains (-12 .. 12, a byte each), when any is set; a project without it
  * opens flat (as proj_tp) */
 static __attribute__((noinline)) uint32_t proj_eq(project_t *q, const uint8_t *bc, uint32_t pos, uint32_t room)
@@ -1188,6 +1205,7 @@ static uint32_t proj_packed_size(const project_t *q)
     n += proj_de(q, 0, 0, 0);                           /* (cursed-os) the drums' own AHDSR and sends, when set */
     n += proj_dc(q, 0, 0, 0);                           /* (0.13.0) their CHANCE, when set */
     n += proj_dp(q, 0, 0, 0);                           /* (0.14.1) their PAN, when set */
+    n += proj_bl(q, 0, 0, 0);                           /* (0.21.0) the delay's BLUR, when set */
     if (q->g[G_DMOD] != GP[G_DMOD].def)                 /* (0.6.86) the delay's MOD's, when not the default */
         n += 3u;
     if (q->g[G_DTYPE] || q->g[G_DPING])                 /* (0.6.90) its TYPE and PING-PONG's */
@@ -1373,6 +1391,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
     pos += proj_de(q, b, pos, 0);
     pos += proj_dc(q, b, pos, 0);
     pos += proj_dp(q, b, pos, 0);
+    pos += proj_bl(q, b, pos, 0);
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
     b[PROJC_PFX_OFF + sizeof q->pfx_lane] = q->pfx_ltgt > 2u ? 0u : q->pfx_ltgt;
     for (i = 0; i < 4u; i++)
@@ -1671,6 +1690,7 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
     pos += proj_de(q, b, pos, room);                    /* (cursed-os) the drums' AHDSR and sends (else none) */
     pos += proj_dc(q, b, pos, room);                    /* (0.13.0) their CHANCE (else always) */
     pos += proj_dp(q, b, pos, room);                    /* (0.14.1) their PAN (else the middle) */
+    pos += proj_bl(q, b, pos, room);                    /* (0.21.0) the delay's BLUR (else 0) */
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);

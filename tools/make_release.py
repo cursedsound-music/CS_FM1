@@ -13,7 +13,7 @@ download holds). The folder:
   installer/                  web/make_site.py's site: the web installer and the editor (python3 -m http.server)
   tools/                      fm1_install.py, fm1_uboot.py, requirements.txt
   emulator/                   the browser emulator (web/emu's build)
-  docs/                       GUIDE.md (+ guide/), INSTALL.md
+  docs/                       GUIDE.md (+ guide/), INSTALL.md, cheatsheet.html
   README.md CHANGELOG.md LICENSE LICENSING.md LICENSES/
   SHA256SUMS                  every file above
 VERSION must be the firmware's own (firmware/src/cos.c COS_VERSION), so a tag cannot name another build.
@@ -90,6 +90,7 @@ def main():
     copy(ROOT / "docs/GUIDE.md", rel / "docs/GUIDE.md")
     copy(ROOT / "docs/guide", rel / "docs/guide")
     copy(ROOT / "docs/INSTALL.md", rel / "docs/INSTALL.md")
+    copy(ROOT / "docs/cheatsheet/cursed-os.html", rel / "docs/cheatsheet.html")   # (0.21.0) print it, A4
     for f in ("README.md", "CHANGELOG.md", "LICENSE", "LICENSING.md"):
         copy(ROOT / f, rel / f)
     copy(ROOT / "LICENSES", rel / "LICENSES")

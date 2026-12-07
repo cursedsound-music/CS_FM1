@@ -222,6 +222,8 @@ enum {                          /* global parameters */
                                  * (pfx.c; project.c: block 'PX') */
     G_DDRV,                     /* (0.9.9-snd2) the delay's DRIVE, 0..100: a soft saturation inside its loop (fx.c dly_drive;
                                  * project.c: block 'DD', after GLUE's) */
+    G_DBLUR,                    /* (cursed-os 0.21.0, after DUB-1's) the delay's BLUR, 0..100: each repeat a little more
+                                 * smeared and softer (fx.c dly_blur; project.c: block 'BL', at the end) */
     G_COUNT
 };
 #define G_SL_N (G_SLP15 + 1 - G_SLMODE)     /* the SLICER's globals (stored together: project.c, song_chain.c) */

@@ -25,12 +25,18 @@ being turned, REC, a key change waiting for the bar.
 - **Six tracks** at power-on: DRUM-X kit, KICK, ACID, bass, pad and VOICE. More engines underneath, from JIANT FM:
   FM6 (six operators), analog, FMDRUM, DUB, Karplus-Strong strings, additive and others.
 - **Playing live** (HOME): mutes, solos, fills, kills, four sections with morphing, a DJ filter, effect throws.
-- **Elektron Syntakt support** (GLO > SYNTAKT): one knob, and the FM-1 follows the Syntakt's clock, start / stop and
-  patterns. Its MIDI tracks can play the FM-1 as an extra voice (GLO > SYNTAKT 2): chords, program changes that pick
+- **Elektron Syntakt support** (SETUP > SYNTAKT): one knob, and the FM-1 follows the Syntakt's clock, start / stop and
+  patterns. Its MIDI tracks can play the FM-1 as an extra voice (SETUP > SYNTAKT 2): chords, program changes that pick
   from a set of 32 sounds the Syntakt has no machine for, CCs, velocity and aftertouch.
-- **On stage** (GLO > STAGE): keys shown as `AMIN/8A` (name and Camelot) and picked either way, a LIVE LOCK, a
+- **On stage** (SETUP > STAGE): keys shown as `AMIN/8A` (name and Camelot) and picked either way, a LIVE LOCK, a
   downbeat tap, phrase-aware changes, MIX IN / OUT over a number of bars, BASS SWAP, MONO BASS, and the FM-1 keeps
   playing if the clock drops out.
+- **Dub tools** (FX held): echo throws per track, a siren and a laser in the song's key, BLUR on the delay; slow
+  RAMP and WANDR moves over 16 to 128 bars.
+- **A calm screen**: one to three everyday pages per button, the setup pages in one list (hold GLO), how-to lines only
+  when you want them (HINTS).
+- **Safety and access**: a safe mode with USB on if the FM-1 fails to start, a sets library of backups in the editor,
+  and the FM-1 Screen Reader speaks the pages.
 - **Struck sounds** (MODAL, in the ADD engine): marimba, kalimba, steel pan, tubular bell, slit drum and glass, with
   the mallet's hit and velocity.
 - **A clean output**: a look-ahead limiter, an optional soft clipper (SAT), dither.
@@ -38,6 +44,7 @@ being turned, REC, a key change waiting for the bar.
 ## Docs
 
 - [Guide](docs/GUIDE.md): the quick start, the cheat sheet and every mode, with screenshots.
+- [Printable cheat sheet](docs/cheatsheet/cursed-os.html): two A4 pages, open and print.
 - [Installing](docs/INSTALL.md): the web installer, the command line, going back to the official firmware, recovery.
 - [Changelog](CHANGELOG.md)
 - [Licensing](LICENSING.md)

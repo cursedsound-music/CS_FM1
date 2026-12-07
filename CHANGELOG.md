@@ -2,6 +2,34 @@
 
 cursed os versions, newest first. The full detail of each one is in the git history (`git log`).
 
+## 0.21.0
+
+Dub tools, slow moves, safety, and a calmer screen.
+
+- A calmer interface. Each button now taps through one to three everyday pages. The pages you set once (SYNTAKT,
+  SYNTAKT 2, STAGE, STAGE 2, MIDI, MIDI 2, LINK 1–3, SYSTEM) are in one SETUP list: hold GLO and press white 1–10, or
+  turn SELECT. GLO's taps go MIX, COMP, LIMIT. FX opens on SEND (DJ is one SELECT away and on HOME's LIVE page). The
+  top line drops the mode's name (the page row shows it) and shows the battery only when it runs low. The how-to lines
+  on the pages are hidden unless you turn HINTS on (GLO + OCT+). Nothing was removed: SELECT still reaches every page.
+- Echo throws per track: FX held + black 1–6 throws that track into the delay, feedback up and the repeats darker,
+  ringing out after you let go. Muting stays on HOME's black 1–6.
+- Dub sirens: FX held + black 10 (SIREN, tuned to the song's key, rising and falling over a bar) and black 11 (LASER,
+  falling zaps every eighth). A tap plays one bar; hold for longer. LOOP 3 and LOOP 7 moved off the pad and are still
+  on the performance layer.
+- FX > DELAY 3 > BLUR smears the repeats into a wash. At 0 the echo is exactly as before.
+- Slow moves: two new mod matrix sources, RAMP (rises across 16, 32, 64 or 128 bars, then again) and WANDR (a slow
+  random drift, each track its own). SETUP > STAGE 2 sets the span (GLIDE BAR), VARIANT (a fill by itself every 4, 8
+  or 16 bars) and LOCK GEN (the generated parts stop changing; also HOME + black 10).
+- Safe mode: if the FM-1 fails to start twice in a row, it starts a minimal screen with USB on so you can reinstall
+  from the web installer (PLAY tries a normal start again). Boot mode only comes after four failed starts.
+- Screen reader: the FM-1 Screen Reader page (Chrome or Edge, over USB) can now speak cursed os's pages, knobs and
+  messages. Nothing is sent unless a reader is connected.
+- The editor's Projects tab has a sets library: named complete backups kept in your browser, one per gig. Restore one
+  before the show, download it, or delete it.
+- A printable A4 cheat sheet: `docs/cheatsheet/cursed-os.html` (also in the release zip).
+- Settings, projects and sounds from 0.20.x load unchanged; the new settings start off (HINTS off, BLUR 0, VARIANT off,
+  LOCK GEN off).
+
 ## 0.20.0
 
 Live performance.

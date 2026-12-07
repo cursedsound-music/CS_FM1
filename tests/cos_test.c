@@ -913,7 +913,8 @@ int main(void)
         CHECK(n == 9u && !strcmp(pp[4].tab, "DELAY 2") && !strcmp(pp[8].tab, "RUMBLE") && pp[4].id[0] == G_DMIX && pp[4].id[3] == G_DMOD, "FX: DELAY 2 after DELAY");
         CHECK(!strcmp(pp[5].tab, "DELAY 3") && pp[5].id[1] == G_DPIT && !strcmp(pp[7].tab, "REVERB 2") && pp[7].id[0] == G_RMOD && pp[7].id[3] == G_RWIDE,
               "FX: DELAY 3 (WIDE, the GRAIN delay), REVERB 2 (MOD RATE FILT WIDE)");
-        CHECK(!strcmp(pp[0].tab, "DJ") && pp[0].id[0] == CC_DJF && pp[0].id[1] == CC_EQL, "FX's first page: DJ (DJ FILTER, the ISOLATOR)");
+        CHECK(!strcmp(pp[0].tab, "SEND") && !strcmp(pp[1].tab, "DJ") && pp[1].id[0] == CC_DJF && pp[1].id[1] == CC_EQL,
+              "FX's first page: SEND (0.21.0), then DJ (DJ FILTER, the ISOLATOR)");
         {
             int16_t *vp, djf = song.g[G_DJF];
             const param_desc_t *d = cos_cdesc(CC_DJF, &vp);
@@ -1808,8 +1809,12 @@ int main(void)
         perf_latched = 1u << PF_R16;                        /* (white 2: RPT 1/16 latched) */
         for (k2 = 0; k2 < 27u; k2++) n2 += (uint32_t)cos_pad_lit(k2);
         CHECK(cos_pad_lit(WK[1]) && n2 == 1u, "FX held: RPT 1/16's key lit, no other (%u)", n2);
-        perf_latched = (1u << PF_R16) | (1u << PF_M1);       /* (and black 1: track 1 muted) */
-        CHECK(cos_pad_lit(BK[0]) && cos_pad_lit(WK[1]), "a black key's effect too");
+        {
+            uint32_t cl0 = cfx_latched;
+            cfx_latched = CX_BIT(CX_T1);                     /* (0.21.0: black 1 THROW T1) */
+            CHECK(cos_pad_lit(BK[0]) && cos_pad_lit(WK[1]), "a black key's effect too");
+            cfx_latched = cl0;
+        }
         perf_latched = 0;
         CHECK(!cos_pad_lit(WK[1]), "turned off: dark again");
         perf_latched = lat0;

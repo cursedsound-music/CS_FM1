@@ -820,6 +820,12 @@ static void ed_service(void)
         ota_frame_done();
         return;
     }
+#ifdef ANN_NOW
+    if (ann_frame(p, n, fm1_ms)) {                         /* (cursed-os 0.21.0) the screen reader's (announce.c) */
+        ota_frame_done();
+        return;
+    }
+#endif
     if (n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
         return;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */

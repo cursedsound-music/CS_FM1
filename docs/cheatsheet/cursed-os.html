@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only OR MIT
+     Copyright (C) 2026 cursedsound
+     cursed os: the printable cheat sheet (A4, two pages). Open in a browser and print (Ctrl+P / Cmd+P), A4, no margins
+     added by the browser ("Margins: none"), background graphics on. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>cursed os 0.21.0 · cheat sheet</title>
+<style>
+  @page { size: A4; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 9pt/1.3 "Helvetica Neue", Arial, sans-serif; color: #000; background: #fff; }
+  .page { width: 190mm; min-height: 277mm; margin: 0 auto; padding: 0; page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #000; margin-bottom: 4mm; }
+  h1 { font-size: 16pt; margin: 0; letter-spacing: .04em; }
+  h1 b { color: #c00; }
+  header span { font-size: 8pt; color: #555; }
+  h2 { font-size: 10pt; margin: 3mm 0 1.2mm; padding: .6mm 2mm; background: #000; color: #fff; letter-spacing: .06em; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6mm; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 1mm; }
+  td { padding: .55mm 1mm; border-bottom: .2mm solid #ccc; vertical-align: top; }
+  td:first-child { width: 38%; font-weight: 600; white-space: nowrap; }
+  .keys { display: grid; grid-template-columns: repeat(16, 1fr); gap: .6mm; margin: 1mm 0 2mm; }
+  .keys div { border: .3mm solid #000; padding: .6mm .3mm; font-size: 6.2pt; text-align: center; min-height: 9mm; line-height: 1.1; }
+  .keys div i { display: block; font-style: normal; font-weight: 700; font-size: 7pt; }
+  .keys.black div { background: #000; color: #fff; }
+  .keys .gap { border: 0; background: none !important; }
+  .note { font-size: 7.6pt; color: #444; margin: .5mm 0 1.5mm; }
+  .red { color: #c00; font-weight: 700; }
+  @media screen { body { background: #888; padding: 8mm 0; } .page { background: #fff; padding: 10mm; width: 210mm; min-height: 297mm; margin-bottom: 8mm; box-shadow: 0 2px 10px #0006; } }
+</style>
+</head>
+<body>
+
+<section class="page">
+  <header><h1>cursed os <b>·</b> play</h1><span>FM-1 · 0.21.0 · page 1 of 2</span></header>
+
+  <h2>MOVING AROUND</h2>
+  <table>
+    <tr><td>Mode button</td><td>Its first page. Again: the next everyday page (1–3 per mode)</td></tr>
+    <tr><td>SELECT</td><td>Every page of the mode, the deep ones too (the tab bar shows +N)</td></tr>
+    <tr><td>GLO held</td><td><span class="red">SETUP</span>: white 1–10 or SELECT opens a setup page (list on page 2)</td></tr>
+    <tr><td>GLO held + OCT+</td><td>HINTS on / off (the how-to lines on the pages)</td></tr>
+    <tr><td>HOME + GLO</td><td>Switch to the JIANT interface and back</td></tr>
+  </table>
+
+  <div class="cols">
+  <div>
+  <h2>HOME · LIVE</h2>
+  <table>
+    <tr><td>White 1–6</td><td>Pick the track</td></tr>
+    <tr><td>Black 1–6</td><td>Mute (HOME held: solo)</td></tr>
+    <tr><td>Black 7 / 8</td><td>FILL / DROP</td></tr>
+    <tr><td>Black 9–11</td><td>KILL low / mid / high</td></tr>
+    <tr><td>White 9–12</td><td>Section A–D, on the bar</td></tr>
+    <tr><td>White 13 / 14</td><td>MORPH to A / B</td></tr>
+    <tr><td>White 15</td><td>LOOP back in phase</td></tr>
+    <tr><td>HOME + white 16</td><td>TAP TEMPO</td></tr>
+    <tr><td>HOME + white 1–9</td><td>Drum sounds, PERC in / out</td></tr>
+    <tr><td>HOME + OCT− / +</td><td>Tempo nudge</td></tr>
+    <tr><td>HOME + PLAY</td><td>DOWNBEAT (playing): the one is now</td></tr>
+    <tr><td>HOME + black 7 / 8</td><td>MIX IN / MIX OUT over MIX BARS</td></tr>
+    <tr><td>HOME + black 9</td><td>BASS SWAP on the next bar</td></tr>
+    <tr><td>HOME + black 10</td><td>LOCK GEN: generators stop mutating</td></tr>
+  </table>
+  </div>
+  <div>
+  <h2>MAKING</h2>
+  <table>
+    <tr><td>SEQ + white keys</td><td>Steps on / off</td></tr>
+    <tr><td>Step held + knob</td><td>A lock on that step</td></tr>
+    <tr><td>SEQ held + REC ×2</td><td>Empty the track</td></tr>
+    <tr><td>ARP (GEN) + OCT+ / −</td><td>New part / the one before</td></tr>
+    <tr><td>REC on GEN</td><td>Undo this track (again: redo)</td></tr>
+    <tr><td>REC tap</td><td>Arm the track: knobs and keys record</td></tr>
+    <tr><td>EDIT held + PRESETS</td><td>Next engine's first sound</td></tr>
+    <tr><td>SCL tap / held + key</td><td>KEY page / the song's key</td></tr>
+    <tr><td>SCL + OCT+</td><td>KEY LATCH</td></tr>
+    <tr><td>SAVE, white 1–4</td><td>Slot A–D; OCT+ save, OCT− load</td></tr>
+    <tr><td>SAVE held + OCT+ / −</td><td>KEEP this / BACK to it</td></tr>
+    <tr><td>SAVE › START, OCT+</td><td>A new loop (white 1–6 keep tracks)</td></tr>
+    <tr><td>OCT− + OCT+ held</td><td>Update mode (for the web installer)</td></tr>
+  </table>
+  </div>
+  </div>
+
+  <h2>FX HELD · THE PAD</h2>
+  <div class="keys black">
+    <div><i>B1</i>THROW T1</div><div><i>B2</i>THROW T2</div><div><i>B3</i>THROW T3</div><div class="gap"></div>
+    <div><i>B4</i>THROW T4</div><div><i>B5</i>THROW T5</div><div><i>B6</i>THROW T6</div><div class="gap"></div>
+    <div><i>B7</i>KICK KILL</div><div><i>B8</i>LOW KILL</div><div><i>B9</i>DRUMS ONLY</div><div class="gap"></div>
+    <div><i>B10</i>SIREN</div><div><i>B11</i>LASER</div><div class="gap"></div><div class="gap"></div>
+  </div>
+  <div class="keys">
+    <div><i>1</i>RPT 1/8</div><div><i>2</i>RPT 1/16</div><div><i>3</i>RPT 1/32</div><div><i>4</i>GATE 1/16</div>
+    <div><i>5</i>GATE 1/8</div><div><i>6</i>TAPE STOP</div><div><i>7</i>GLITCH</div><div><i>8</i>LPF</div>
+    <div><i>9</i>HPF</div><div><i>10</i>DRIVE</div><div><i>11</i>CRUSH</div><div><i>12</i>DLY THROW</div>
+    <div><i>13</i>REV WASH</div><div><i>14</i>FREEZE</div><div><i>15</i>HP RISER</div><div><i>16</i>NOISE UP</div>
+  </div>
+  <table>
+    <tr><td>THROW T1–T6</td><td>That track into the delay, feedback up, darker repeats; rings out after</td></tr>
+    <tr><td>SIREN / LASER</td><td>In the song's key. A tap plays one bar; held, it goes on</td></tr>
+    <tr><td>FX + OCT+</td><td>LATCH (a key turns its effect on / off) or HOLD</td></tr>
+    <tr><td>FX + OCT−</td><td>Every effect and macro off</td></tr>
+    <tr><td>FX + REC (armed)</td><td>Clear the FX lane</td></tr>
+  </table>
+  <p class="note">FX › DELAY 3 › BLUR smears the repeats into a wash (0: clean as before).</p>
+</section>
+
+<section class="page">
+  <header><h1>cursed os <b>·</b> pages &amp; setup</h1><span>FM-1 · 0.21.0 · page 2 of 2</span></header>
+
+  <h2>EVERYDAY PAGES (TAP THE BUTTON)</h2>
+  <table>
+    <tr><td>HOME</td><td>PERFORM (BPM, FINE, SWING, DJ FILT) · LIVE (DJ FILT, REVERB, DELAY, FEEDBK)</td></tr>
+    <tr><td>SEQ</td><td>TRIG · STEP · EUCLID</td></tr>
+    <tr><td>EDIT</td><td>The engine's first page · FILTER</td></tr>
+    <tr><td>ENV</td><td>AMP · FILTER 1 · LFO 1</td></tr>
+    <tr><td>LFO</td><td>ROLL · CHANCE · CHANCE 2 (the drums)</td></tr>
+    <tr><td>FX</td><td>SEND · DELAY · REVERB</td></tr>
+    <tr><td>ARP</td><td>The generator's first page (ACID, DUB, BLEEP, EUCLID, KICK)</td></tr>
+    <tr><td>GLO</td><td>MIX · COMP · LIMIT</td></tr>
+    <tr><td>SCL</td><td>KEY: SCALE, QUANT, KEY, PICK BY (shown as AMIN/8A)</td></tr>
+    <tr><td>SAVE</td><td>PROJECT · SOUNDS · KITS · START</td></tr>
+  </table>
+
+  <h2>SETUP (GLO HELD)</h2>
+  <table>
+    <tr><td>W1 SYNTAKT</td><td>ON (follow its clock) · PATTERNS · PAT BARS · AUTO LV</td></tr>
+    <tr><td>W2 SYNTAKT 2</td><td>PROGRAMS · FOLLOW · HOLD · TOUCH. White 1–6: hand a track to the FM-1 or back</td></tr>
+    <tr><td>W3 STAGE</td><td>LOCK · PHRASE (16 / 32) · CHANGES (BAR / PHR) · MIX BARS</td></tr>
+    <tr><td>W4 STAGE 2</td><td>MONO HZ · GLIDE BAR (16–128) · VARIANT (OFF / 4 / 8 / 16) · LOCK GEN</td></tr>
+    <tr><td>W5 MIDI</td><td>OUT CH · MIDI OUT · CLOCK · LOCAL</td></tr>
+    <tr><td>W6 MIDI 2</td><td>KNOBS (FM-1 / +MIDI / MIDI) · CTL CH · EXT</td></tr>
+    <tr><td>W7 LINK</td><td>PC CH · PC OUT · VJ CH</td></tr>
+    <tr><td>W8 LINK 2</td><td>MAC CH · DIR · MAP · MORPH CC</td></tr>
+    <tr><td>W9 LINK 3</td><td>Each macro's CC</td></tr>
+    <tr><td>W10 SYSTEM</td><td>TRACKS · LOAD · BT MIDI · IDLE</td></tr>
+  </table>
+
+  <div class="cols">
+  <div>
+  <h2>SLOW MOVES</h2>
+  <table>
+    <tr><td>RAMP</td><td>Mod source: 0 → full over GLIDE BAR bars</td></tr>
+    <tr><td>WANDR</td><td>Mod source: a slow random drift over the same span</td></tr>
+    <tr><td>VARIANT</td><td>A fill by itself every 4 / 8 / 16 bars</td></tr>
+    <tr><td>LOCK GEN</td><td>The generated parts stay as they are</td></tr>
+  </table>
+  <p class="note">Set RAMP or WANDR as a source in a track's mod matrix (EDIT › MOD 1–4).</p>
+  </div>
+  <div>
+  <h2>WITH A SYNTAKT</h2>
+  <table>
+    <tr><td>Cable</td><td>Syntakt MIDI OUT → FM-1 MIDI IN</td></tr>
+    <tr><td>Syntakt</td><td>CLOCK SEND, TRANSPORT SEND, PRG CH SEND on; OUT PORT MIDI</td></tr>
+    <tr><td>FM-1</td><td>SETUP › SYNTAKT › ON</td></tr>
+    <tr><td>Audio</td><td>FM-1 out → Syntakt INPUT L/R</td></tr>
+  </table>
+  </div>
+  </div>
+
+  <h2>IF SOMETHING GOES WRONG</h2>
+  <table>
+    <tr><td>CLOCK LOST</td><td>It runs on at the last tempo; plug the cable back in and it follows again</td></tr>
+    <tr><td>SAFE MODE screen</td><td>It failed to start twice. USB stays on: reinstall from the web installer, or PLAY to try again</td></tr>
+    <tr><td>Screen reader</td><td>Open the FM-1 Screen Reader page in Chrome or Edge, connect over USB: it speaks pages, knobs and messages</td></tr>
+  </table>
+</section>
+
+</body>
+</html>

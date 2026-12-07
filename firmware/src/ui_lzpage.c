@@ -108,16 +108,18 @@ static int graph_env_lz(const track_t *t, const page_t *pg)
  *            source to its box D1..D4 on the right (DEST, AMT as a bar), the slot KNOB 1 picked framed, a pulse
  *            running along its curve; LFO: graph_lfo under "RATE . WAVE"; LFO DEST: the LFO small on the left, the four
  *            amounts as rows, each lit by what it sends now; MSEQ, MSEQ 2: graph_mseq under its caption */
+#define MOD_NET_Y(i) ((int32_t)(i) * (MS_N > 17 ? 15 : 18) / 2)   /* (cursed-os 0.21.0: RAMP, WANDR: 18 sources, 7.5 px
+                                                         * a row; 16: 9 as before) */
 static void graph_mod_net(const track_t *t)
 {
     uint32_t k, s, used = 0;
     for (k = 0; k < NMSLOT; k++)
         used |= 1u << clamp(t->p[P_M1SRC + 3u * k], 0, MS_N - 1);
     for (s = 1; s < (uint32_t)MS_N; s++)
-        cv_text(10, 6 + (int32_t)(s - 1u) * 9 - AF_X_CAP_Y, &AF_X, N_MSRC[s], used >> s & 1u ? T_TEXT : T_DIM);
+        cv_text(10, 6 + MOD_NET_Y(s - 1u) - AF_X_CAP_Y, &AF_X, N_MSRC[s], used >> s & 1u ? T_TEXT : T_DIM);
     for (k = 0; k < NMSLOT; k++) {
         const int16_t *p = &t->p[P_M1SRC + 3u * k];
-        int32_t y = 4 + (int32_t)k * 33, on = p[0] && p[1], sel = k == mod_ui_slot, sy = 9 + (p[0] - 1) * 9, w;
+        int32_t y = 4 + (int32_t)k * 33, on = p[0] && p[1], sel = k == mod_ui_slot, sy = 9 + MOD_NET_Y(p[0] - 1), w;
         uint16_t bg = sel ? T_TINT : T_RAISE, lc = sel ? T_THEME : on ? T_MID : T_DIM;
         char b[16];
         const char *u = "";

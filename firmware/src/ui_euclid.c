@@ -340,7 +340,8 @@ static void eu_tick(void)
 {
     uint32_t k, b = bar_n;
     for (k = 0; !song.playing && k < NTRK; k++) eu[k].bar = 0;   /* (stopped: from the top again) */
-    if (!song.playing || chain_busy() || beat_n != 3u || beat_pos < beat_samples() / 2u) return;
+    if (!song.playing || chain_busy() || gen_lock || beat_n != 3u || beat_pos < beat_samples() / 2u) return;   /* (0.21.0:
+                                                         * LOCK: the parts as they are) */
     for (k = 0; k < NTRK; k++) {
         eu_t *e = &eu[k];
         if (!e->on || !e->mu[0] || e->bar == (uint8_t)(b + 1u) || (b + 1u) % (1u << (e->mu[0] - 1u))) continue;

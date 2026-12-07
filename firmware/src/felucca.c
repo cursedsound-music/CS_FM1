@@ -103,6 +103,19 @@
 #include "ui_menu.c"
 #include "ui_input.c"
 #include "ui_layer.c"              /* the quick layers (FX GLO SCL EDIT REC held; SEQ TOOLS: ui_tools.c) */
+#if FELUCCA_OTA
+/* (cursed-os 0.21.0) the FM-1 Screen Reader's protocol (announce.c: fm1-reader's, MIT, as DUB-1 and AMB-1 carry it):
+ * what the screen shows, over USB, while a reader listens (cos.c cos_ann_*). Never waits: no room, not sent */
+#define ANN_NAME "cursed os"
+#define ANN_MAX 120u
+static int ann_wire_send(const uint8_t *p, uint32_t n)
+{
+    if (!usb.config || SXQ - (so_w - so_r) < (n + 2u) / 3u)
+        return -1;
+    return ota_wire_send(p, n);
+}
+#include "announce.c"
+#endif
 #include "cos.c"                   /* (cursedsound) cursed-os, the interface over it all */
 
 /* --------------------------------------------- storage, update, editor --- */

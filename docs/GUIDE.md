@@ -75,8 +75,10 @@ To save the result, go to SAVE > PROJECT, pick a slot with white keys 1–4 and 
 | Do this | You get |
 | --- | --- |
 | Press a mode button | Its main page |
-| Press the same button again | The next everyday page (the tab bar shows +N for the extra pages) |
+| Press the same button again | The next everyday page (one to three per mode; the tab bar shows +N for the others) |
 | SELECT up / down | Every page of the mode, including the deep ones |
+| Hold GLO | SETUP: white 1–10 or SELECT open a setup page (SYNTAKT, STAGE, MIDI, LINK, SYSTEM …) |
+| GLO + OCT+ | HINTS on / off: the how-to lines on the pages |
 | White keys 1–6 (HOME) | Pick the track you edit |
 
 ### HOME: playing live
@@ -97,6 +99,7 @@ To save the result, go to SAVE > PROJECT, pick a slot with white keys 1–4 and 
 | HOME + PLAY (playing) | DOWNBEAT: the bar starts again from the nearest beat |
 | HOME + black 7 / 8 | MIX IN / MIX OUT over MIX BARS |
 | HOME + black 9 | BASS SWAP: the lows out (or back in) on the next bar |
+| HOME + black 10 | LOCK GEN: the generated parts stop changing (again: free) |
 | Knobs (PERFORM) | BPM, FINE, SWING, DJ FILT |
 | Knobs (LIVE page) | DJ FILT, REVERB, DELAY, FEEDBK |
 
@@ -110,6 +113,8 @@ To save the result, go to SAVE > PROJECT, pick a slot with white keys 1–4 and 
 | ARP (GEN) + OCT− | The previous generated part |
 | REC on GEN | Undo for this track (REC again = redo) |
 | FX held + keys | Effect pad |
+| FX held + black 1–6 | THROW that track into the delay |
+| FX held + black 10 / 11 | SIREN / LASER (a tap: one bar) |
 | FX + OCT+ / OCT− | Latch the effects / all effects off |
 | SCL tap | KEY page |
 | SCL held + key | Song key |
@@ -129,15 +134,30 @@ To save the result, go to SAVE > PROJECT, pick a slot with white keys 1–4 and 
 
 ### GLO: mix and output
 
+A tap on GLO goes round MIX, COMP and LIMIT.
+
 | Page | Knobs |
 | --- | --- |
 | MIX | LEVEL, PAN, MUTE |
+| COMP | The master compressor |
 | LIMIT | DRIVE, CEILING, RELEASE, SAT (0 dB by default; turn it to OFF for a clean output) |
-| SYNTAKT | ON, PATTERNS, PAT BARS, AUTO LV |
-| SYNTAKT 2 | PROGRAMS, FOLLOW, HOLD, TOUCH (the Syntakt's MIDI tracks playing the FM-1) |
-| LINK | PC CH, PC OUT (the program-change channel and whether the FM-1 sends them) |
-| STAGE | LOCK, PHRASE, CHANGES, MIX BARS |
-| STAGE 2 | MONO HZ (MONO BASS) |
+
+### SETUP (hold GLO)
+
+The pages you set once and leave. Hold GLO and press a white key, or turn SELECT; let go and you are on that page.
+
+| Key | Page | Knobs |
+| --- | --- | --- |
+| W1 | SYNTAKT | ON, PATTERNS, PAT BARS, AUTO LV |
+| W2 | SYNTAKT 2 | PROGRAMS, FOLLOW, HOLD, TOUCH (the Syntakt's MIDI tracks playing the FM-1) |
+| W3 | STAGE | LOCK, PHRASE, CHANGES, MIX BARS |
+| W4 | STAGE 2 | MONO HZ, GLIDE BAR, VARIANT, LOCK GEN |
+| W5 / W6 | MIDI / MIDI 2 | Channels, clock, knobs over MIDI |
+| W7–W9 | LINK 1–3 | Program changes, VJ notes, the macros as CCs |
+| W10 | SYSTEM | TRACKS, LOAD, BT MIDI, IDLE |
+
+While GLO is held, OCT+ turns HINTS on or off. With HINTS off (the default) the pages show their values and what is
+on, without the how-to lines.
 
 ### Browser emulator keyboard
 
@@ -199,8 +219,19 @@ The DRUMS page sets up the drum kit: which drum sounds play and how they are tun
 
 ### FX: effects
 
-The FX pages set the reverb, the delay and the other effects. Hold FX and the keys become an effect pad for quick
-throws. FX + OCT+ latches them, and FX + OCT− turns all of them off.
+The FX pages set the reverb, the delay and the other effects; a tap on FX goes round SEND, DELAY and REVERB. Hold FX
+and the keys become an effect pad. FX + OCT+ latches them, and FX + OCT− turns all of them off.
+
+| Pad key | Effect |
+| --- | --- |
+| White 1–16 | RPT 1/8, 1/16, 1/32, GATE 1/16, 1/8, TAPE STOP, GLITCH, LPF, HPF, DRIVE, CRUSH, DLY THROW, REV WASH, FREEZE, HP RISER, NOISE UP |
+| Black 1–6 | THROW T1–T6: that track into the delay at full, feedback up, the repeats darker; it rings out after |
+| Black 7 / 8 / 9 | KICK KILL, LOW KILL, DRUMS ONLY |
+| Black 10 | SIREN: a dub siren in the song's key, rising and falling over a bar |
+| Black 11 | LASER: zaps falling two and a half octaves, every eighth note |
+
+A tap on SIREN or LASER plays one bar; hold it for longer. FX > DELAY 3 > BLUR smears the echo's repeats into a wash
+(0 is the plain echo).
 
 ![FX](guide/13_fx.png)
 
@@ -274,7 +305,7 @@ it to OFF for a fully clean signal.
 
 Things that make the FM-1 safer and easier to play live, next to other gear or a DJ mixer.
 
-### GLO > STAGE
+### SETUP > STAGE
 
 | Knob | What it does |
 | --- | --- |
@@ -285,8 +316,19 @@ Things that make the FM-1 safer and easier to play live, next to other gear or a
 
 The page shows the bar of the phrase (BAR 5 OF 16, red on the last bar). While playing, HOME's bottom line shows it too.
 
-GLO > STAGE 2 has MONO BASS (MONO HZ: OFF, 80, 120 or 160 Hz). Below that frequency the left and right sides become
+SETUP > STAGE 2 has MONO BASS (MONO HZ: OFF, 80, 120 or 160 Hz). Below that frequency the left and right sides become
 one, so the low end stays solid on a club system. A mono sound passes through unchanged.
+
+STAGE 2 also has the slow moves:
+
+| Knob | What it does |
+| --- | --- |
+| GLIDE BAR | The span of the RAMP and WANDR sources: 16, 32, 64 or 128 bars |
+| VARIANT | OFF, or a fill by itself on the bar before every 4th, 8th or 16th |
+| LOCK GEN | The generated parts stop changing (HOME + black 10 does the same) |
+
+RAMP and WANDR are sources in a track's mod matrix (EDIT > MOD 1–4). RAMP rises from 0 to full across the span and
+starts again; set it to the filter for a long build. WANDR drifts slowly and differently on each track.
 
 ### Moves on HOME
 
@@ -341,17 +383,17 @@ and starts and stops both, and its patterns can switch the FM-1's sections.
 | Menu | Setting |
 | --- | --- |
 | SETTINGS > MIDI CONFIG > SYNC | CLOCK SEND, TRANSPORT SEND and PRG CH SEND on |
-| SETTINGS > MIDI CONFIG > CHANNELS | PROG CHG OUT CH 15 (or set the FM-1's PC CH on GLO > LINK to the one you use) |
+| SETTINGS > MIDI CONFIG > CHANNELS | PROG CHG OUT CH 15 (or set the FM-1's PC CH on SETUP > LINK to the one you use) |
 | SETTINGS > MIDI CONFIG > PORT CONFIG | OUT PORT FUNC: MIDI |
 | SETTINGS > AUDIO ROUTING > EXTERNAL IN | Stereo |
 
 ### On the FM-1: one setting
 
-Go to GLO > SYNTAKT and turn ON (KNOB 1). It sets the clock input, follows the Syntakt's program changes on channel
+Go to SETUP > SYNTAKT and turn ON (KNOB 1). It sets the clock input, follows the Syntakt's program changes on channel
 15, sends nothing back and turns AUTO LV (the automatic leveler) off. It stays on after a power-off. The status lines
 show whether CABLE, CLOCK and PATTERN are coming in.
 
-![GLO > SYNTAKT](guide/32_glo_syntakt.png)
+![SETUP > SYNTAKT](guide/32_glo_syntakt.png)
 
 | Knob | What it does |
 | --- | --- |
@@ -380,7 +422,7 @@ Syntakt's notes and chords play that track. Its program change picks the track's
 controls (the table below). Locking a program on a trig changes the sound for that trig only. The FM-1 holds that note
 back for a moment until the new sound has loaded, so the note never plays with the old sound.
 
-GLO > SYNTAKT 2 (turning SYNTAKT on sets it to VOICES, FOLLOW ON, HOLD ON, TOUCH LOW until you change it yourself):
+SETUP > SYNTAKT 2 (turning SYNTAKT on sets it to VOICES, FOLLOW ON, HOLD ON, TOUCH LOW until you change it yourself):
 
 | Knob | What it does |
 | --- | --- |
@@ -389,7 +431,7 @@ GLO > SYNTAKT 2 (turning SYNTAKT on sets it to VOICES, FOLLOW ON, HOLD ON, TOUCH
 | HOLD | ON: notes the Syntakt is holding keep their voices; the FM-1's own parts give voices up first. All tracks share 8 voices (12 in FULL) |
 | TOUCH | OFF, LOW, MID, HIGH: velocity and aftertouch open the sound's brightness (the control CC74 moves) |
 
-**Handing a track back.** On GLO > SYNTAKT 2, white keys 1–6 switch tracks 1–6 between the Syntakt and the FM-1. A
+**Handing a track back.** On SETUP > SYNTAKT 2, white keys 1–6 switch tracks 1–6 between the Syntakt and the FM-1. A
 track you hand back to the FM-1 plays its own sequencer (its steps, GEN parts, acid, bleeps) and ignores the Syntakt's
 notes, program changes and CCs on its channel. Press the key again and the Syntakt plays it from its next note. The
 top line shows each track: S the Syntakt plays it, F handed back to the FM-1, – nothing yet. The keys of handed-back

@@ -307,6 +307,10 @@
       <p class="bar"><button id="backup-export" data-t="backupExport"></button>
         <button id="backup-import" data-t="backupImport"></button><input id="backup-file" type="file" accept=".json,application/json" hidden></p>
       <p class="dim" id="backup-help"></p>
+      <h3 style="margin:14px 0 4px" data-t="setsTitle"></h3>
+      <p class="bar"><button id="sets-save" data-t="setsSave"></button></p>
+      <p class="dim" data-t="setsHelp"></p>
+      <ul id="sets-list" style="list-style:none;padding:0;margin:4px 0"></ul>
     </div>
     <div class="group" id="songchain" hidden style="margin-top:16px">
       <h2 data-t="songTitle"></h2>
@@ -2480,6 +2484,7 @@ const TEXT = {
     fm6NeedDevice: "FM-1 を接続すると 6-OP FM の音色を編集してトラックへ送れます。",
     fm6NoFw: "このファームウェアには 6-OP FM（FM6）がありません。Felucca 1.0 以降に更新すると使えます。",
     motion: "オートメーション", motionOn: "再生", motionClear: "オートメーションを消去", motionConfirm: "選択トラックのオートメーションを消しますか？", chance: "確率 %", ratchet: "ラチェット", motionStep: "ステップ", motionParam: "パラメーター", motionValue: "値",
+    setsTitle: "セット・ライブラリ", setsSave: "ライブラリに保存", setsHelp: "名前付きの全体バックアップをこのブラウザに保存します。", setsName: "セット名:", setsEmpty: "保存されたセットはありません。", setsRestore: "復元", setsDownload: "ダウンロード", setsDelete: "削除", setsDeleteConfirm: "このセットを削除しますか？", setsSaved: "セットを保存しました",
     backupTitle: "全体バックアップ", backupExport: "バックアップ保存", backupImport: "バックアップ復元", backupHelp: "現在の曲・A〜D・音色バンク・設定を、このパソコンへ保存。", backupOld: "全体バックアップには対応版への更新が必要です。", backupConfirm: "全体バックアップを復元しますか？ 現在の曲と保存データを置き換えます。USBを抜かないでください。", backupWorking: "バックアップ処理中 ", backupDone: "バックアップを保存しました", backupRestored: "全体バックアップを復元しました",
     deviceDisplay: "本体の画面",
     deviceDisplayHelp: "FM-1 の画面に反映し、保存します。再生中の変更は停止後に保存されます。",
@@ -2583,6 +2588,7 @@ const TEXT = {
     fm6NeedDevice: "Connect the FM-1 to edit 6-OP FM voices and send them to a track.",
     fm6NoFw: "This firmware has no 6-OP FM (FM6). Update to Felucca 1.0 or later to use it.",
     motion: "Automation", motionOn: "Play automation", motionClear: "Clear automation", motionConfirm: "Clear this track's automation?", chance: "Chance %", ratchet: "Ratchet", motionStep: "Step", motionParam: "Parameter", motionValue: "Value",
+    setsTitle: "Sets library", setsSave: "Save to library", setsHelp: "Named complete backups kept in this browser, one per gig or set. Restore one before the show; download it to keep a copy elsewhere.", setsName: "Name for this set:", setsEmpty: "No sets saved yet.", setsRestore: "Restore", setsDownload: "Download", setsDelete: "Delete", setsDeleteConfirm: "Delete this set from the library?", setsSaved: "Set saved to the library",
     backupTitle: "Complete backup", backupExport: "Save backup", backupImport: "Restore backup", backupHelp: "Save the current music, A–D, sound banks and settings to this computer.", backupOld: "Complete backups need firmware with archive support.", backupConfirm: "Restore this complete backup? Current music and saved data will be replaced. Keep USB connected.", backupWorking: "Backing up / restoring ", backupDone: "Backup saved", backupRestored: "Complete backup restored",
     deviceDisplay: "Device display",
     deviceDisplayHelp: "Changes apply to the FM-1 screen and save. Changes made while playing save after STOP.",
@@ -3383,6 +3389,8 @@ function renderBackup() {
   $("backup-export").disabled = !(caps & 1);
   $("backup-import").disabled = !(caps & 2);
   $("backup-help").textContent = t(caps & 1 ? "backupHelp" : "backupOld");
+  $("sets-save").disabled = !(caps & 1);
+  renderSets();
 }
 const backupModule = () => import("./fm1backup.js");
 const backupProgress = (done, total) => sayK("backupWorking", `${Math.round(done / Math.max(1, total) * 100)}%`);
@@ -3409,6 +3417,60 @@ $("backup-file").addEventListener("change", () => {
     await load(d); sayK("backupRestored");
   });
 });
+
+/* (cursed-os 0.21.0) the sets library: named complete backups kept in this browser (IndexedDB), nothing uploaded */
+const setsDb = () => new Promise((ok, no) => {
+  const r = indexedDB.open("cursed-os-sets", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("sets", { keyPath: "id", autoIncrement: true });
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+const setsTx = async (mode, fn) => {
+  const db = await setsDb();
+  return new Promise((ok, no) => {
+    const tx = db.transaction("sets", mode), st = tx.objectStore("sets"), r = fn(st);
+    tx.oncomplete = () => { ok(r?.result); db.close(); }; tx.onerror = () => { no(tx.error); db.close(); };
+  });
+};
+async function renderSets() {
+  const ul = $("sets-list"); if (!ul) return;
+  let all = [];
+  try { all = (await setsTx("readonly", (st) => st.getAll())) || []; } catch { all = []; }
+  ul.textContent = "";
+  if (!all.length) { const li = document.createElement("li"); li.className = "dim"; li.textContent = t("setsEmpty"); ul.append(li); return; }
+  const caps = dev?.info?.backupCaps || 0;
+  for (const s of all.sort((a, b) => b.date - a.date)) {
+    const li = document.createElement("li"); li.style.margin = "4px 0";
+    const name = document.createElement("strong"); name.textContent = s.name;
+    const when = document.createElement("span"); when.className = "dim";
+    when.textContent = ` ${new Date(s.date).toLocaleString()} · ${s.firmware || ""} `;
+    const b = (k, f, dis) => { const x = document.createElement("button"); x.textContent = t(k); x.disabled = !!dis; x.addEventListener("click", f); return x; };
+    li.append(name, when,
+      b("setsRestore", () => op(async () => {
+        const d = dev; if (!(d?.info?.backupCaps & 2)) return;
+        const { readBackup, restoreBackup } = await backupModule();
+        const archive = readBackup(s.text); assertSession(d);
+        if (!confirm(`${s.name}: ${t("backupConfirm")}`)) return;
+        await restoreBackup((r, o) => sessionRequest(d, r, o), archive, backupProgress);
+        await load(d); sayK("backupRestored");
+      }), !(caps & 2)), " ",
+      b("setsDownload", () => download(`${s.name.replace(/[^A-Za-z0-9 _-]/g, "_")}.json`, JSON.parse(s.text))), " ",
+      b("setsDelete", async () => { if (confirm(t("setsDeleteConfirm"))) { await setsTx("readwrite", (st) => st.delete(s.id)); renderSets(); } }));
+    ul.append(li);
+  }
+}
+$("sets-save").addEventListener("click", () => op(async () => {
+  const d = dev;
+  if (!(d?.info?.backupCaps & 1)) return;
+  const name = (prompt(t("setsName"), `Set ${new Date().toISOString().slice(0, 10)}`) || "").trim().slice(0, 60);
+  if (!name) return;
+  const { captureBackup } = await backupModule();
+  assertSession(d);
+  const file = await captureBackup((r, o) => sessionRequest(d, r, o), d.info.version, backupProgress);
+  const text = JSON.stringify(file);
+  await setsTx("readwrite", (st) => st.add({ name, date: Date.now(), firmware: d.info.version, text }));
+  sayK("setsSaved"); renderSets();
+}));
+renderSets();
 
 async function readMotion(d = dev) {
   assertSession(d);
