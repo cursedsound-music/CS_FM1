@@ -63,6 +63,13 @@ write.
   (its size and SHA-256) before it writes, and nothing is uploaded anywhere.
 - **Command line:** `python3 tools/fm1_install.py FM-1.fwsc`
 
+## Safe mode
+
+If cursed os fails to start twice in a row, the FM-1 shows SAFE MODE instead: no sound, but USB is on. Open the web
+installer and install again (it works from this screen). PLAY tries a normal start once more. The screen also shows a
+short code (where it stopped), which helps if you report the problem. After four failed starts the FM-1 goes into
+boot mode (below).
+
 ## Recovery (boot mode)
 
 If the FM-1 no longer takes an update over USB-MIDI, `tools/fm1_uboot.py` writes the package through the chip's own

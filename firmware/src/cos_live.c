@@ -30,6 +30,7 @@ static volatile uint8_t live_qlane;           /* (0.10.0) main: the kit's sounds
                                                * eng_drum.c DXM_LANE), on the same beat / bar as the tracks' */
 static volatile uint8_t live_qsolo, live_qsolo_on;   /* main: the solo asked for (live_qsolo_on: asked) */
 static volatile uint8_t fill_req, fill_on;    /* main: a FILL asked for; ISR: the fill bar running */
+static uint32_t var_bar;                       /* (0.21.0) VARIANT: the bar its last fill was for */
 static volatile uint8_t bd_req, bd_kill, bd_state, bd_bars;   /* main: a press, everything off; ISR: where it is */
 #define FILL_N 8u
 static struct { uint8_t idx, hit, acc, time; } fill_keep[NTRK][FILL_N];   /* each step the fill touched: where, the hits
@@ -208,6 +209,21 @@ static __attribute__((noinline)) void live_tick(uint32_t n)
     if (live_qsolo_on && (now || cos_mq == 0u || (cos_mq == 1u ? beat : bar))) {
         live_qsolo_on = 0;
         perf_solo = live_qsolo;
+    }
+    if (song.playing) {                               /* (0.21.0) GLIDE: RAMP and WANDER from the sample clock */
+        uint32_t span = LV2_SPAN(cos_lv2) * 16u * div_samples(2);   /* (128 bars at 20 BPM: ~170 M samples, in 32 bits;
+                                                         * no 64-bit division on the device) */
+        int32_t r = (int32_t)((ms_clock % span) / ((span >> 15) + 1u));
+        gl_ramp = r > 32767 ? 32767 : r;                 /* (up across the span, again from 0: a phrase-long rise) */
+        gl_wander = (int32_t)(ms_clock / ((span >> 11) + 1u));   /* (a point every 256: an eighth of the span) */
+    } else
+        gl_ramp = 0;
+    if (LV2_VAR(cos_lv2) && song.playing && half && !fill_on && !fill_req &&   /* (0.21.0) VARIANT: the bar before every 4th
+                                                                            * (8th, 16th) a fill: three times the
+                                                                            * groove, then its variant */
+        !((bar_n + 1u) & ((4u << (LV2_VAR(cos_lv2) - 1u)) - 1u)) && var_bar != bar_n + 1u) {
+        var_bar = bar_n + 1u;
+        fill_req = 1;
     }
     if (fill_on && (bar || now))
         fill_undo();

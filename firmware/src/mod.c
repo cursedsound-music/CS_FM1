@@ -59,6 +59,20 @@ static volatile uint8_t midi_fm1;
 /* (cursed-os 0.20.0) the clock lost while playing: running on at its last tempo (seq.c events_block), until its next
  * pulse (midi_clock.c: followed again, clk_back: the UI says so) or a stop */
 static volatile uint8_t clk_free, clk_back;
+/* (cursed-os 0.21.0) the FX pad's THROWs held (bits: the tracks; cosfx.c cfx_offsets), the tape band with them (fx.c
+ * db_block) */
+static volatile uint8_t hthr;
+/* (cursed-os 0.21.0, after DUB-1's glides and Lock) GLO > STAGE 2 (favorites row 8 byte 17: ui_input.c applies it):
+ * bits 0..1 GLIDE's span (16 32 64 128 bars), bits 2..3 VARIANT (OFF, a fill every 4, 8 or 16 bars: cos_live.c),
+ * bit 4 LOCK (the generators' EVERY rerolls held: ui_acid.c ui_bleep.c ui_dub.c ui_euclid.c) */
+static volatile uint8_t cos_lv2;
+#define LV2_SPAN(x) (16u << ((uint32_t)(x) & 3u))
+#define LV2_VAR(x) ((uint32_t)(x) >> 2 & 3u)
+#define LV2_LOCK 16u
+#define gen_lock ((cos_lv2 & LV2_LOCK) != 0u)
+/* (0.21.0) the mod sources RAMP (0 .. full over GLIDE's span from PLAY or the DOWNBEAT, again each span) and WANDER (a slow
+ * random drift around 0, a new point every eighth of the span): cos_live.c live_tick sets them a block */
+static volatile int32_t gl_ramp, gl_wander;
 /* (cursed-os 0.20.0, GG: "how can we improve this firmware for live performance with syntakt and cdjs") GLO > STAGE
  * (favorites row 8 byte 18: ui_input.c applies it, cos.c's knobs set it; 0 everything as before): bit 0 LIVE LOCK,
  * bit 1 PHRASE 32 bars (else 16), bit 2 CHANGES on the PHRASE (else the bar), bits 4..5 MIX BARS (8 16 32 4), bits 6..7
@@ -83,7 +97,8 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
     0x23,                                             /* ANIMAL PRESS (TOUCH CLICK BUZZ MOUTH), CHAOS (COUPLE Q DRIFT ROUGH) */
     0x12,                                             /* (cursed-os) ACID CUTOFF RESO */
 };
-enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_M1, MS_STEP = MS_M1 + 4, MS_NOISE, MS_PROX, MS_LFO2, MS_N };
+enum { MS_OFF, MS_LFO, MS_ENV, MS_VEL, MS_KEY, MS_RAND, MS_MODW, MS_AT, MS_EXPR, MS_M1, MS_STEP = MS_M1 + 4, MS_NOISE, MS_PROX, MS_LFO2,
+       MS_RAMP, MS_WANDER, MS_N };   /* (0.21.0) GLIDE's two */
 static volatile int16_t mod_prox;   /* (V10.14) PROX, the Bluetooth proximity: 0..32767 (bt.c bt_prox_step, the main loop; 0
                                      * with Bluetooth off or no central connected) */
 static uint32_t div_samples(uint32_t div);   /* fx.c */
@@ -113,7 +128,7 @@ _Static_assert(NELEM(N_MSRC) == MS_N && NELEM(N_MDST) == MD_N, "N_MSRC / N_MDST 
 _Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M4AMT + 1 == P_FM1_ATK, "matrix slots: 3 ids each");
 #define NMSLOT 4u
 #define MS_VOICE(s) ((s) >= MS_ENV && (s) <= MS_RAND)             /* a value per voice */
-#define MS_BIPOLAR(s) ((s) == MS_LFO || (s) == MS_KEY || (s) == MS_RAND || (s) == MS_NOISE || (s) == MS_LFO2)
+#define MS_BIPOLAR(s) ((s) == MS_LFO || (s) == MS_KEY || (s) == MS_RAND || (s) == MS_NOISE || (s) == MS_LFO2 || (s) == MS_WANDER)
 
 /* the track parameter of a per-block destination */
 static uint32_t mod_param(uint32_t d)
@@ -189,6 +204,10 @@ static int32_t mod_tsrc(const track_t *t, uint32_t s, int32_t lfo)
         return mod_prox;
     case MS_LFO2:                                       /* (cursed-os) the track's second LFO (voice.c) */
         return t->lfo2_val;
+    case MS_RAMP:                                       /* (0.21.0) GLIDE: one way across the span */
+        return gl_ramp;
+    case MS_WANDER:                                     /* (0.21.0) .. or round its value, each track its own */
+        return drift_noise((uint32_t)(t - trk) * 104729u + 0x51u, (uint32_t)gl_wander, 8u);
     case MS_NOISE:                                      /* (0.7.8) a random wander, a new point every ~46 ms, eased */
         return drift_noise((uint32_t)(t - trk) * 7919u + 0x1234u, mns_clk, 6u - (CTL_LOG2 - 5u));
     default:

@@ -308,6 +308,70 @@ static __attribute__((noinline)) void boot_splash(void)
         master_poll();
     }
 }
+/* (cursed-os 0.21.0) SAFE MODE: cursed os crashed or hung twice in a row while starting. Nothing that makes sound
+ * runs (no audio, no second core, no engines, no project load); the screen, the panel and USB do, so the web installer,
+ * fm1_install.py and M-VAVE's updater reach it (identity and update protocol as ever). PLAY: try a normal start again.
+ * Up 10 s: safe mode itself started, not another failed boot. Failing twice here too: the chip's boot mode
+ * (fm1_cstart). Its own function: fm1_main's room is pinned (tools/audio_layout.txt) */
+static uint8_t boot_safe;
+#define SAFE_BG 0x0000u                             /* (fixed colours: the theme is not set up yet) */
+#define SAFE_INK 0xFFFFu
+#define SAFE_HI 0xF800u
+#define SAFE_DIM 0x8410u
+static __attribute__((noinline)) void safe_main(void)
+{
+    char b[24];
+    uint32_t t0, play;
+    lcd_fill(0, 0, 240, 240, SAFE_BG);
+    draw_text_box(0, 24, 240, &AF_M, "SAFE MODE", SAFE_HI, 1);
+    draw_text_box(0, 70, 240, &AF_S, "IT FAILED TO START TWICE", SAFE_INK, 1);
+    draw_text_box(0, 100, 240, &AF_S, "NO SOUND. USB IS ON:", SAFE_INK, 1);
+    draw_text_box(0, 120, 240, &AF_S, "REINSTALL FROM THE", SAFE_INK, 1);
+    draw_text_box(0, 140, 240, &AF_S, "WEB INSTALLER", SAFE_INK, 1);
+    draw_text_box(0, 176, 240, &AF_S, "PLAY: TRY AGAIN", SAFE_HI, 1);
+    if (fm1_crash.magic == FM1_CRASH_MAGIC) {
+        static const char H[] = "0123456789ABCDEF";
+        uint32_t i;
+        b[0] = 'P'; b[1] = 'C'; b[2] = ' ';
+        for (i = 0; i < 8u; i++) b[3 + i] = H[(fm1_crash.pc >> (28u - 4u * i)) & 15u];
+        b[11] = 0;
+        draw_text_box(0, 210, 240, &AF_S, b, SAFE_DIM, 1);
+    }
+    fm1_input_init();
+    panel_init();
+    usb_start();
+    timer5_start();
+    fm1_guard_lock_top();
+    fm1_irq_enable_all();
+    play = 1u << panel.btn[B_PLAY];
+    t0 = fm1_ms;
+    for (;;) {
+        fm1_wdt_feed();
+        usb_retry(fm1_ms);
+        if (bootguard.pending && fm1_ms - t0 > 10000u)
+            bootguard.pending = 0;
+        if ((fm1_in.buttons & play) && fm1_ms - t0 > 500u) {
+            bootguard.failed = 0;                       /* a normal start again, from scratch */
+            bootguard.pending = 0;
+            draw_text_box(0, 176, 240, &AF_S, "STARTING...", SAFE_HI, 1);
+            fm1_delay_ms(30);
+            fm1_reboot();
+        }
+#if FELUCCA_OTA
+        ota_service();
+        if (usb.ota_req) {
+            usb.ota_req = 0;
+            if (flash_ok)
+                ota_session();                          /* an install commits and resets */
+        }
+#endif
+        if (usb.uboot_req) {
+            fm1_delay_ms(20);
+            bootguard.pending = 0;
+            fm1_enter_uboot();
+        }
+    }
+}
 static void fm1_main(void)
 {
     uint32_t said;
@@ -320,6 +384,8 @@ static void fm1_main(void)
     prefs_update();                                     /* (JIANT 0.6.44) FX LATCH ON by default, once */
     usb_serial_apply();                                 /* (#67: the saved USB SERIAL before usb_start) */
     lcd_init();
+    if (boot_safe)
+        safe_main();                                    /* (0.21.0) never returns */
     spl_anim = 1;                                       /* (JIANT 0.5) the signature written: splash_write */
     draw_splash();                                      /* ui_draw.c (1.1.5) */
     said = dbg_boot();                                  /* (p1) the breadcrumbs; the last run's crash or hang kept, CPU
@@ -476,7 +542,7 @@ static void fm1_main(void)
 
 void fm1_cstart(void)
 {
-    uint32_t *s, *d, p3, src, wdt;
+    uint32_t *s, *d, p3, src, wdt, safe;
     fm1_time_init();
     fm1_reset_reason();
     p3 = fm1_boot.p3_rst;
@@ -504,11 +570,15 @@ void fm1_cstart(void)
     if (bootguard.pending)
         bootguard.failed++;
     bootguard.pending = 1;
-    if (bootguard.failed >= 2u) {
+    /* (cursed-os 0.21.0, after DUB-1's: "a fm1 that fails to start twice comes up in a safe mode the installer can
+     * reach") two failed starts in a row: SAFE MODE (no sound, USB on: the installers reach it); only if that fails
+     * twice too, the chip's own boot mode as before (until 0.20: after two) */
+    if (bootguard.failed >= 4u) {
         bootguard.failed = 0;
         bootguard.pending = 0;
         fm1_enter_uboot();
     }
+    safe = bootguard.failed >= 2u;
     fm1_irq_init();
     for (d = _bss_start; d < _bss_end; d++)
         *d = 0;
@@ -536,6 +606,7 @@ void fm1_cstart(void)
     fm1_boot.p3_rst = (uint8_t)p3;
     fm1_boot.rst_src = src;
     fm1_boot.wdt_con = (uint8_t)wdt;
+    boot_safe = (uint8_t)safe;                  /* (after the .bss clear) */
     fm1_main();
     for (;;)
         ;

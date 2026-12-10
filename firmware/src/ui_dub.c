@@ -226,7 +226,8 @@ static __attribute__((noinline)) void db_tick(void)
 {
     uint32_t k, b = bar_n;
     for (k = 0; !song.playing && k < NTRK; k++) db[k].bar = 0;
-    if (!song.playing || chain_busy() || beat_n != 3u || beat_pos < beat_samples() / 2u) return;
+    if (!song.playing || chain_busy() || gen_lock || beat_n != 3u || beat_pos < beat_samples() / 2u) return;   /* (0.21.0:
+                                                         * LOCK: the parts as they are) */
     for (k = 0; k < NTRK; k++) {
         db_t *a = &db[k];
         uint32_t ev = AC_EVERY[a->every % 6u];

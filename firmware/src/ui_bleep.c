@@ -255,7 +255,8 @@ static __attribute__((noinline)) void bl_tick(void)
             trk_drift[k] = (uint8_t)(((uint32_t)a->drift * 127u / 100u) * tri / 192u);
         }
     }
-    if (!song.playing || chain_busy() || beat_n != 3u || beat_pos < beat_samples() / 2u) return;
+    if (!song.playing || chain_busy() || gen_lock || beat_n != 3u || beat_pos < beat_samples() / 2u) return;   /* (0.21.0:
+                                                         * LOCK: the parts as they are) */
     for (k = 0; k < NTRK; k++) {
         bl_t *a = &bl[k];
         uint32_t ev = AC_EVERY[a->every % 6u];

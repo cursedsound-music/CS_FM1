@@ -106,7 +106,7 @@ static void syntakt2(void)
         uint32_t n;
         cos_pages(CM_MIX, &p, &n);
         for (i = 0; i < n && !str_eq(p[i].tab, "SYNTAKT 2"); i++) {}
-        CHECK(i < n && p[i].id[0] == CC_STPC && cos_ess(CM_MIX, p, i, n), "GLO > SYNTAKT 2: an everyday page");
+        CHECK(i < n && p[i].id[0] == CC_STPC && CZ_SETUP[1] == i && !cos_ess(CM_MIX, p, i, n), "GLO > SYNTAKT 2: on the SETUP list (GLO held, white 2; 0.21.0)");
         cz.mode = CM_MIX; cz.tab[CM_MIX] = (uint8_t)i; frame16(); frame16();
     }
     seq_stop(); song.g[G_CLOCK] = 0;
@@ -231,7 +231,7 @@ int main(void)
         const cpg_t *p;
         cos_pages(CM_MIX, &p, &n);
         for (i = 0; i < n && !str_eq(p[i].tab, "SYNTAKT"); i++) {}
-        CHECK(i < n && p[i].id[0] == CC_STON && cos_ess(CM_MIX, p, i, n), "GLO > SYNTAKT: an everyday page (a GLO tap)");
+        CHECK(i < n && p[i].id[0] == CC_STON && CZ_SETUP[0] == i && !cos_ess(CM_MIX, p, i, n), "GLO > SYNTAKT: on the SETUP list (GLO held, white 1; 0.21.0)");
         cz.mode = CM_MIX; cz.tab[CM_MIX] = (uint8_t)i; frame16(); frame16();
     }
     /* ON / OFF */

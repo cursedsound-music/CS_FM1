@@ -53,6 +53,7 @@ static struct {
     uint32_t dly_w, cho_w, cho_ph;
     int32_t dly_lp, dly_hp;              /* the delay's feedback: high cut (COLR), low cut (JIANT: HPF) */
     int32_t db_h, db_l1, db_l2;          /* (snd2) the loop's band (dly_band): its low cut (Q3), its two low-pass poles */
+    int32_t bl_x[4], bl_y[4], bl_lp;     /* (cursed-os 0.21.0) BLUR's allpasses and low-pass (dly_blur) */
     uint16_t db_t;                       /* .. blocks it is held after THROW let go (0: not); */
     int16_t db_a;                        /* .. its share, 0..256 (0: out of the loop) */
     uint32_t rpre_w, rm_ph;              /* (JIANT) the pre-delay's write count (samples); the reverb modulation's phase */
@@ -1032,7 +1033,7 @@ static uint32_t db_coef(uint32_t hz, uint32_t fse)   /* a one-pole's coefficient
 static __attribute__((noinline)) void db_block(dband_t *b, int32_t fb, uint32_t sh)   /* (out of the RAM code: once a block) */
 {
     int32_t t = 0, lp;
-    if (pf.td > 0) {
+    if (pf.td > 0 || hthr) {                          /* (0.21.0: a track's THROW too) */
         fx.db_t = DB_HOLD;
         t = 256;
     } else if (fx.db_t) {
@@ -1046,7 +1047,7 @@ static __attribute__((noinline)) void db_block(dband_t *b, int32_t fb, uint32_t 
         return;
     }
     lp = 4800 - 1800 * (fb > 32767 ? 32767 : fb) / 32767;
-    if (!(pf.td > 0) && fx.db_t)
+    if (!(pf.td > 0 || hthr) && fx.db_t)
         lp -= 1200 * (int32_t)(DB_HOLD - fx.db_t) / (int32_t)DB_HOLD;
     b->ah = (int32_t)db_coef(180u, FS >> sh);
     b->al = (int32_t)db_coef((uint32_t)lp, FS >> sh);
@@ -2098,7 +2099,37 @@ static __attribute__((noinline)) void dly_line_clear(uint32_t from, uint32_t n)
         p[3] = 0;
     }
 }
-typedef struct { int32_t fb, fb2, hk, dig, dton, png, wd, dg, dgi; tone_t tn; dband_t db; } dlyk_t;   /* the block's settings (fx_buses) */
+/* (cursed-os 0.21.0, after DUB-1's Blur) BLUR: in the loop, four first-order allpasses (a transient spread out in
+ * time a little more each pass: the repeats smear) and a gentle low-pass (open .. ~2.5 kHz: each softer). a 0: not run
+ * (the loop as before, bit for bit) */
+typedef struct { int32_t a, lp; } blur_t;
+static inline int32_t dly_blur(int32_t x, const blur_t *b)
+{
+    uint32_t k;
+    for (k = 0; k < 4u; k++) {
+        int32_t y = ((b->a * (x - fx.bl_y[k])) >> 15) + fx.bl_x[k];
+        fx.bl_x[k] = x;
+        fx.bl_y[k] = clamp(y, -65535, 65535);
+        x = fx.bl_y[k];
+    }
+    fx.bl_lp += ((x - fx.bl_lp) * b->lp) >> 15;
+    return clamp(fx.bl_lp, -32767, 32767);
+}
+static __attribute__((noinline)) void blur_block(blur_t *b, uint32_t sh)   /* (the block's; sh the line's rate) */
+{
+    int32_t v = clamp(song.g[G_DBLUR], 0, 100);
+    if (!v) {
+        b->a = 0;
+        fx.bl_x[0] = fx.bl_x[1] = fx.bl_x[2] = fx.bl_x[3] = 0;
+        fx.bl_y[0] = fx.bl_y[1] = fx.bl_y[2] = fx.bl_y[3] = 0;
+        fx.bl_lp = 0;
+        return;
+    }
+    b->a = -(int32_t)(6000 + v * 200);                   /* (-0.18 .. -0.79: the more, the longer the smear) */
+    b->lp = (int32_t)db_coef((uint32_t)(9000 - v * 65), FS >> sh);   /* (~9 kHz .. ~2.5 kHz) */
+    if (b->lp > 32767) b->lp = 32767;
+}
+typedef struct { int32_t fb, fb2, hk, dig, dton, png, wd, dg, dgi; tone_t tn; dband_t db; blur_t bl; } dlyk_t;   /* the block's settings (fx_buses) */
 /* the delay's block, when not plain at the full rate (fx_buses: dly_lo_on): into dx (the left / mid echo) and dxr (the
  * right), FS; as the full-rate loop in fx_buses, step for step (at FS: the same arithmetic) */
 static __attribute__((noinline)) void dly_lo(const int32_t *dly_in, int32_t *dx, int32_t *dxr, uint32_t n,
@@ -2163,6 +2194,7 @@ static __attribute__((noinline)) void dly_lo(const int32_t *dly_in, int32_t *dx,
             lf -= (fx.dly_hp + 128) >> 8;
             if (k->dton) lf = tone_run(&k->tn, lf, &fx.dt1, &fx.dt2);
             lf = clamp(lf, -32767, 32767);
+            if (k->bl.a) lf = dly_blur(lf, &k->bl);        /* (0.21.0) BLUR */
             if (k->db.a) lf = dly_band(lf, &k->db);        /* (snd2) the band (THROW's) */
             if (k->dg) lf = dly_drive(lf, k->dg, k->dgi);  /* (snd2) DRIVE */
             w = u + mulq15(lf, k->png ? k->fb2 : k->fb);
@@ -2357,6 +2389,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
     int32_t dg = song.g[G_DDRV] > 0 ? 4096 + 123 * clamp(song.g[G_DDRV], 0, 100) : 0;   /* (snd2) DRIVE: x1 .. x4, Q12 */
     int32_t dgi = dg ? (int32_t)(134217728u / (uint32_t)dg) : 0;
     dband_t db;
+    blur_t bl;
     int32_t gr = !sys_load && (song.g[G_DPIT] || song.g[G_DSPRY]);   /* (JIANT) the GRAIN delay (LOAD LITE / ECO: plain) */
     /* (0.6.90) PING-PONG (not with the GRAIN): the line read at TIME (left) and twice TIME (right, the loop's tap), the
      * loop's gain squared, the right x FEEDBK: the repeats left, right, left .., each FEEDBK softer; TIME at most half
@@ -2387,6 +2420,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
     }
     if (!dton) fx.dt1 = fx.dt2 = 0;   /* (8 kHz .. 250 Hz | 73 Hz .. 3 kHz, Q 1.4) */
     db_block(&db, fb, fx.dr_sh);  /* (snd2) the loop's band, THROW's */
+    blur_block(&bl, fx.dr_sh);    /* (0.21.0) BLUR */
     /* (0.6.81) a new read point (TIME, WIDE) or read (the GRAIN in or out): faded into over DXF_LEN samples from the
      * old one, the next change once that fade is done (each step of the knob jumped the read: a click) */
     if (!fx.primed) {
@@ -2439,7 +2473,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
                                                          * rate: its block first (dly_lo), the loop below takes it */
         dlyk_t k;
         k.fb = fb; k.fb2 = fb2; k.hk = hk << fx.dr_sh; k.dig = dig; k.dton = dton; k.png = png; k.wd = wd;
-        k.tn = dtn; k.dg = dg; k.dgi = dgi; k.db = db;
+        k.tn = dtn; k.dg = dg; k.dgi = dgi; k.db = db; k.bl = bl;
         dly_lo(dly_in, dlo_x, dlo_xr, n, &k, wm, dwm);
     }
     int32_t cr[3], cdr[3] = {0, 0, 0};                  /* (snd2) the chorus's read points, their step a sample; */
@@ -2513,6 +2547,7 @@ static inline __attribute__((always_inline)) void fx_buses(const int32_t *cho_in
                 int32_t lf = (wr == 2 ? xr : x) - ((fx.dly_hp + 128) >> 8), w;
                 if (dton) lf = tone_run(&dtn, lf, &fx.dt1, &fx.dt2);
                 lf = clamp(lf, -32767, 32767);
+                if (bl.a) lf = dly_blur(lf, &bl);           /* (0.21.0) BLUR */
                 if (db.a) lf = dly_band(lf, &db);           /* (snd2) the band (THROW's) */
                 if (dg) lf = dly_drive(lf, dg, dgi);        /* (snd2) DRIVE */
                 w = (dly_in[i] >> 1) + mulq15(lf, wr == 2 ? fb2 : fb);

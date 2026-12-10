@@ -24,6 +24,15 @@
  *         interval, on the next bar while playing (the kits stay); SCL held + a key does it from any page
  *   SELECT the page   ALGORITHM the track   KNOB 1-4 the page's four   PLAY start / stop
  * Outside HOME, SEQ and GEN's kit pages the keys play the track. */
+#ifndef ANN_NOW                                       /* (0.21.0) no screen reader in this build (the host's): none */
+#define ANN_NOW 1u
+#define ANN_KEEP 2u
+static int ann_on(void) { return 0; }
+static void ann_say(const char *a, const char *b, uint32_t flags) { (void)a; (void)b; (void)flags; }
+static void ann_later(const char *s, uint32_t f, uint32_t q, uint32_t now) { (void)s; (void)f; (void)q; (void)now; }
+static int ann_where(void) { return 0; }
+static void ann_tick(uint32_t now) { (void)now; }
+#endif
 /* (cursedsound) cursed-os's and ACID's RAM: in the pool (app.ld POOL: zeroed at boot, ~9 KB spare), in a section of its
  * own after JIANT's .pool, so none of the sound's variables in .data / .bss / .sbss moves (the first links on GitHub: a
  * variable placed among them took ten of the sound's functions 34 bytes past their pinned run; in .sbss, the small data,
@@ -57,9 +66,10 @@ enum { CC_OUTCH, CC_MOUT, CC_CLOCK, CC_SLOT, CC_TRKS, CC_LOAD, CC_COMP, CC_CATK,
        CC_QELM, CC_QBAR,                                 /* (0.18.1) START's ELEMENTS, BARS */
        CC_STPC, CC_STFOL, CC_STHLD, CC_STTCH,
        CC_KEYK, CC_KEYM,                                 /* (0.20.0) KEY: the key by the knob, by NAME or CAMELOT */
-       CC_LVLOCK, CC_LVPH, CC_LVCHG, CC_LVMIX, CC_LVMONO };   /* (0.20.0) GLO > STAGE: LOCK, PHRASE, CHANGES, MIX BARS;
+       CC_LVLOCK, CC_LVPH, CC_LVCHG, CC_LVMIX, CC_LVMONO,
+       CC_LVSPAN, CC_LVVAR, CC_LVGLK };                  /* (0.21.0) STAGE 2: GLIDE's span, VARIANT, LOCK */   /* (0.20.0) GLO > STAGE: LOCK, PHRASE, CHANGES, MIX BARS;
                                                          * STAGE 2: MONO BASS */          /* (0.19.0) GLO > SYNTAKT 2: PROGRAMS, FOLLOW, HOLD, TOUCH */
-_Static_assert(CC_LVMONO < 0xFBu && CC_DCH7 < 0xFBu, "the CK_COS ids fit a page's byte (0xFB..0xFF: BFINE, MUTE Q, BPM, OCTAVE, none)");
+_Static_assert(CC_LVGLK < 0xFBu && CC_DCH7 < 0xFBu, "the CK_COS ids fit a page's byte (0xFB..0xFF: BFINE, MUTE Q, BPM, OCTAVE, none)");
 _Static_assert(X2_N <= 16u, "CC_X2 .. CC_X2E: room for every trk_x2 field");
 static void cos_syntakt(uint32_t id, int32_t v);    /* (0.17.0) GLO > SYNTAKT's knobs */
 static void cos_syntakt2(uint32_t id, int32_t v);   /* (0.19.0) GLO > SYNTAKT 2's */
@@ -184,12 +194,13 @@ static const cpg_t CZP_DRUMS[] = {{"ROLL", CK_COS, {CC_RRATE, CC_RRAMP, CC_RVEL,
                                  {"CHANCE", CK_COS, {CC_DCH0, CC_DCH0 + 1u, CC_DCH0 + 2u, CC_DCH0 + 3u}},
                                  {"CHANCE 2", CK_COS, {CC_DCH0 + 4u, CC_DCH0 + 5u, CC_DCH0 + 6u, CC_DCH7}}};
 #define CZ_TABS 20u                                 /* (the most pages a mode may have: cos_tabs's names) */
-static const cpg_t CZP_FX[] = {{"DJ", CK_COS, {CC_DJF, CC_EQL, CC_EQM, CC_EQH}},   /* (the mixer's: DJ FILTER, the ISOLATOR) */
-                              {"SEND", CK_TRK, {P_DIST, P_CHOR, P_DLY, P_REV}}, {"DIST", CK_TRK, {P_DTYPE, P_DTONE, X, X}},
+static const cpg_t CZP_FX[] = {{"SEND", CK_TRK, {P_DIST, P_CHOR, P_DLY, P_REV}},   /* (0.21.0: first; DJ one SELECT on) */
+                              {"DJ", CK_COS, {CC_DJF, CC_EQL, CC_EQM, CC_EQH}},   /* (the mixer's: DJ FILTER, the ISOLATOR) */
+                              {"DIST", CK_TRK, {P_DTYPE, P_DTONE, X, X}},
                               {"DELAY", CK_GLO, {G_DTIME, G_DFDBK, G_DCOLOR, G_DPING}},    /* (the buses: every track's) */
                               {"DELAY 2", CK_GLO, {G_DMIX, G_DDRV, G_DTYPE, G_DMOD}},     /* (the tape echo: MOD its wow and flutter;
                                                          * FEEDBK past 100 runs away into the clip: the dub spin) */
-                              {"DELAY 3", CK_GLO, {G_WIDTH, G_DPIT, G_DSPRY, X}},   /* (the right echo later; the GRAIN delay) */
+                              {"DELAY 3", CK_GLO, {G_WIDTH, G_DPIT, G_DSPRY, G_DBLUR}},   /* (the right echo later; the GRAIN delay) */
                               {"REVERB", CK_GLO, {G_RSIZE, G_RDAMP, G_RPRE, G_RTYPE}},
                               {"REVERB 2", CK_GLO, {G_RMOD, G_RRATE, G_RFILT, G_RWIDE}},   /* (its movement, input tone, width) */
                               {"RUMBLE", CK_COS, {CC_RB0, CC_RB0 + 1u, CC_RB0 + 2u, CC_RB3}}};   /* (rumble.c: the kick's dark tail) */
@@ -230,7 +241,7 @@ static const cpg_t CZP_MIX[] = {{"MIX", CK_TRK, {P_LEVEL, P_PAN, P_GLIDE, P_MUTE
                                                          * the Syntakt's MIDI tracks' voice */
                                {"STAGE", CK_COS, {CC_LVLOCK, CC_LVPH, CC_LVCHG, CC_LVMIX}},   /* (0.20.0) live: the lock, the
                                                          * phrase, when changes land, MIX IN / OUT's length */
-                               {"STAGE 2", CK_COS, {CC_LVMONO, X, X, X}},   /* (0.20.0) MONO BASS */
+                               {"STAGE 2", CK_COS, {CC_LVMONO, CC_LVSPAN, CC_LVVAR, CC_LVGLK}},   /* (0.20.0) MONO BASS */
                                {"LINK", CK_COS, {CC_PCCH, CC_PCOUT, CC_VJCH, X}},   /* (a Syntakt's patterns: the sections) */
                                {"LINK 2", CK_COS, {CC_MCCH, CC_MCDIR, CC_MCMAP, CC_MOCC}},   /* (the macros and MORPH as CCs, both
                                                          * ways) */
@@ -275,6 +286,8 @@ static struct {
     uint8_t clr_k;                                      /* SEQ held + REC: the track asked about (+ 1), cos_clear */
     uint8_t si, si_pos;                                 /* STEP INPUT on (SEQ, a synth); its cursor's step (cos_si_*) */
     uint8_t sv_down, sv_used;
+    uint8_t gl_down, gl_used, gl_pick;                  /* (0.21.0) GLO held: the SETUP list (cos_setup_*) */
+    uint32_t gl_ms;
     uint8_t sq_down, sq_used;                           /* SEQ held on SEQ (its tap: the next way, cos_pages CZP_TRIG) */
     uint8_t pg_sel;                                     /* the track the pages were last shown for (cos_pg_follow) */
     const char *pg_tab[CM_N];                           /* .. and each mode's page then, by name */                           /* SAVE held (+ OCT+ KEEP, OCT- BACK: cos_keep); its tap: SAVE page */
@@ -351,9 +364,24 @@ static const char *const CZ_ESS[CM_N] = {
     "TRIG|STEP|EUCLID",                                 /* SEQ */
     "DRUM|SOUND|KICK|KICK 2|SRC 1|FILTER|DEVIL|WORDS",  /* EDIT: the sound and its filter (the first page always) */
     "AMP|FILTER 1|LFO 1",                               /* ENV */
-    "", "SEND|DELAY|REVERB",                            /* LFO: DRUMS (3), FX */
+    "", "DELAY|REVERB",                                 /* LFO: DRUMS (3), FX (SEND the first: 0.21.0) */
     "ACID|DUB|BLEEP|EUCLID|KICK",                       /* GEN: each generator's first */
-    "MIX|LIMIT|SYNTAKT|SYNTAKT 2|STAGE", "", "PROJECT|SOUNDS|KITS|START"};   /* GLO (0.17.0: SYNTAKT; 0.19.0: 2); KEY; SAVE (0.18.0: all four) */
+    "MIX|COMP|LIMIT", "", "PROJECT|SOUNDS|KITS|START"};   /* GLO (0.21.0: the setup pages on GLO held, CZ_SETUP);
+                                                         * KEY; SAVE (0.18.0: all four) */
+/* (cursed-os 0.21.0, GG 2026-12-07: "the ui is too menu divy and too cluttered"; EVERYDAY + SETUP) what is set once
+ * and left: one list, GLO held (white 1..10 or SELECT a page; OCT+ the HINTS). GLO's taps: MIX COMP LIMIT only. The
+ * pages of CZP_MIX, by their place there */
+static const uint8_t CZ_SETUP[] = {11, 12, 13, 14, 9, 10, 15, 16, 17, 18};   /* SYNTAKT, SYNTAKT 2, STAGE, STAGE 2,
+                                                         * MIDI, MIDI 2, LINK, LINK 2, LINK 3, SYSTEM */
+#define LV2_HINT 32u                                    /* (cos_lv2: the pages' how-to lines shown; off: calm) */
+#define COS_HINTS ((cos_lv2 & LV2_HINT) != 0u)
+static int cos_setup_at(void)                           /* the setup page shown: its place in CZ_SETUP, else -1 */
+{
+    uint32_t i;
+    if (cz.mode != CM_MIX) return -1;
+    for (i = 0; i < sizeof CZ_SETUP; i++) if (CZ_SETUP[i] == cz.tab[CM_MIX] % 19u) return (int)i;
+    return -1;
+}
 static int cos_ess(uint32_t m, const cpg_t *p, uint32_t i, uint32_t n)
 {
     const char *l = CZ_ESS[m % CM_N], *t = p[i].tab;
@@ -390,7 +418,8 @@ static void cos_snap(void);                              /* (0.10.3: LIVE's norm
 static void cos_back(int up);
 static int cos_on_live(void) { return cz.mode == CM_HOME && !cz.fx_down && str_eq(cos_page()->tab, "LIVE"); }   /* (0.10.3) */
 static int cos_on_words(void) { return cz.mode == CM_SRC && trk_engp(TSEL) == &ENG_FORMANT && str_eq(cos_page()->tab, "WORDS"); }
-static void cos_say(const char *s) { str_cpy(cz.msg, s, sizeof cz.msg); cz.msg_ms = fm1_ms; }
+static void cos_say(const char *s) { str_cpy(cz.msg, s, sizeof cz.msg); cz.msg_ms = fm1_ms; ann_say(s, 0, ANN_NOW); }   /* (0.21.0:
+                                                         * a screen reader hears it too) */
 static const param_desc_t *cos_drm_desc(uint32_t id, int16_t **vp);   /* (0.13.0) LFO > DRUMS: cos_drm.c (after the drawing) */
 static void cos_drm_put(uint32_t id, int32_t v);
 static void cos_drm_key(uint32_t k);
@@ -587,6 +616,79 @@ static uint32_t cos_key_shown(uint32_t *sc)
 {
     *sc = cz.key_sc_next ? cz.key_sc_next - 1u : cos_song_scale();
     return cz.key_next ? cz.key_next - 1u : cos_key();
+}
+/* (cursed-os 0.21.0, after DUB-1's) the FM-1 Screen Reader (announce.c, over USB, only while a reader listens): a
+ * page as it opens ("GLO STAGE 2, T3 ACID: MONO HZ OFF, GLIDE BAR 16, VARIANT OFF, LOCK GEN OFF"), a knob as it turns
+ * (once it rests: "CUTOFF 64"), the messages (cos_say), the whole screen when the reader asks */
+static const param_desc_t *cos_knob(const cpg_t *p, uint32_t k, int16_t **vp);
+static const cpg_t *cos_page(void);
+static void cos_up(char *s);
+static void cos_bpm100_text(char *b, int32_t v);
+static void cos_ann_knob(const cpg_t *p, uint32_t k, char *b, uint32_t n)
+{
+    int16_t *vp;
+    const param_desc_t *d = cos_knob(p, k, &vp);
+    const char *unit = 0;
+    char v[24];
+    b[0] = 0;
+    if (!d || !vp) return;
+    str_cpy(b, d->label, n);
+    param_format(d, *vp, v, &unit);
+    if (p->id[k & 3u] == ID_BPM) { cos_bpm100_text(v, *vp + bpm_frac % 100u); unit = 0; }   /* (as the dial: 120, 128.25) */
+    str_cpy(b + str_len(b), " ", n - str_len(b));
+    str_cpy(b + str_len(b), v, n - str_len(b));
+    if (unit && *unit) { str_cpy(b + str_len(b), " ", n - str_len(b)); str_cpy(b + str_len(b), unit, n - str_len(b)); }
+    cos_up(b);
+}
+static __attribute__((noinline)) void cos_ann_poll(void)
+{
+    static uint8_t lm = 0xFF, lt = 0xFF, ls = 0xFF;
+    static int16_t lv[4];
+    const cpg_t *p;
+    char b[120], k1[32];
+    uint32_t k, page;
+    int16_t *vp;
+    ann_tick(fm1_ms);
+    if (!ann_on()) { lm = 0xFF; return; }
+    p = cos_page();
+    page = cz.mode != lm || cz.tab[cz.mode] != lt || song.sel != ls;
+    if (page || ann_where()) {
+        lm = cz.mode; lt = cz.tab[cz.mode]; ls = song.sel;
+        str_cpy(b, CM_NAME[cz.mode], sizeof b);
+        str_cpy(b + str_len(b), " ", 2);
+        str_cpy(b + str_len(b), p->tab, 16);
+        str_cpy(b + str_len(b), ", T", 4);
+        b[str_len(b) + 1u] = 0; b[str_len(b)] = (char)('1' + song.sel % NTRK);
+        str_cpy(b + str_len(b), " ", 2);
+        str_cpy(b + str_len(b), trk_engp(TSEL)->name, 12);
+        for (k = 0; k < 4u; k++) {
+            cos_ann_knob(p, k, k1, sizeof k1);
+            if (!k1[0]) continue;
+            str_cpy(b + str_len(b), k ? ", " : ": ", 3);
+            str_cpy(b + str_len(b), k1, sizeof b - str_len(b));
+        }
+        cos_up(b);
+        ann_say(b, 0, ANN_NOW);
+        for (k = 0; k < 4u; k++) lv[k] = cos_knob(p, k, &vp) && vp ? *vp : 0;
+        return;
+    }
+    for (k = 0; k < 4u; k++) {                           /* a knob turned: said once it rests */
+        if (!cos_knob(p, k, &vp) || !vp || *vp == lv[k]) continue;
+        lv[k] = *vp;
+        cos_ann_knob(p, k, k1, sizeof k1);
+        ann_later(k1, ANN_NOW, 150u, fm1_ms);
+    }
+}
+/* (0.21.0) STAGE 2's GLIDE span, VARIANT, LOCK (the generators' rerolls held): kept, row 8 byte 17 */
+static void cos_lv2_set(uint32_t id, int32_t v)
+{
+    uint32_t b = cos_lv2;
+    if (id == CC_LVSPAN) b = (b & ~3u) | (uint32_t)clamp(v, 0, 3);
+    else if (id == CC_LVVAR) b = (b & ~12u) | (uint32_t)clamp(v, 0, 3) << 2;
+    else b = v ? b | LV2_LOCK : b & ~LV2_LOCK;
+    favorites.factory[8][17] = cos_lv2 = (uint8_t)b;
+    cz.set_ms = fm1_ms;
+    if (id == CC_LVGLK) cos_say(v ? "LOCKED: THE PARTS STAY" : "UNLOCKED");
 }
 /* (0.20.0) LIVE LOCK: what throws music away (a new project, a track emptied, a saved sound or kit erased) not done */
 static int cos_locked(void)
@@ -993,6 +1095,16 @@ static const param_desc_t *cos_cdesc(uint32_t id, int16_t **vp)
         *vp = &cz.cc_v[13];
         return &D[id - CC_SCT];
     }
+    if (id >= CC_LVSPAN && id <= CC_LVGLK) {             /* (0.21.0) STAGE 2: GLIDE, VARIANT, LOCK */
+        static const char *const SP[] = {"16", "32", "64", "128", 0}, *const VA[] = {"OFF", "4", "8", "16", 0},
+                                 *const OO[] = {"OFF", "ON", 0};
+        static const param_desc_t DS[3] = {{"GLIDE BAR", F_ENUM, 0, 3, 0, SP, 0}, {"VARIANT", F_ENUM, 0, 3, 0, VA, 0},
+                                           {"LOCK GEN", F_ENUM, 0, 1, 0, OO, 0}};
+        uint32_t b = cos_lv2;
+        cz.cc_v[4] = (int16_t)(id == CC_LVSPAN ? b & 3u : id == CC_LVVAR ? LV2_VAR(b) : (b & LV2_LOCK) != 0u);
+        *vp = &cz.cc_v[4];
+        return &DS[id - CC_LVSPAN];
+    }
     if (id >= CC_LVLOCK && id <= CC_LVMONO) {            /* (0.20.0) GLO > STAGE, STAGE 2 */
         static const char *const OO[] = {"OFF", "ON", 0}, *const PH[] = {"16", "32", 0},   /* (the values: 5 letters) */
                                  *const CH[] = {"BAR", "PHR", 0}, *const MB[] = {"8", "16", "32", "4", 0},
@@ -1328,6 +1440,8 @@ static void cos_cput(uint32_t id, int32_t v)
                                  &lu_tgt, &lu_rst};
         if (id == CC_LUR) { lu_rst = (uint8_t)(v != 0); cos_lu_reset(); return; }   /* (any turn: from now) */
         *pv[id - CC_SCT] = (uint8_t)clamp(v, 0, MX[id - CC_SCT]);
+    } else if (id >= CC_LVSPAN && id <= CC_LVGLK) {      /* (0.21.0) STAGE 2: kept (row 8 byte 17) */
+        cos_lv2_set(id, v);
     } else if (id >= CC_LVLOCK && id <= CC_LVMONO) {     /* (0.20.0) GLO > STAGE: kept (row 8 byte 18) */
         uint32_t b = cos_lv;
         if (id == CC_LVLOCK) b = v ? b | LV_LOCK : b & ~LV_LOCK;
@@ -2459,6 +2573,15 @@ static __attribute__((noinline)) void cos_qs_undo(void)
     }
     cos_say("UNDONE");
 }
+static void cos_mode(uint32_t m);
+static void cos_setup_go(uint32_t i)                    /* (0.21.0) the SETUP list's page i, GLO held */
+{
+    cz.gl_used = 1;
+    cz.gl_pick = (uint8_t)i;
+    cz.mode = CM_MIX;
+    cz.tab[CM_MIX] = CZ_SETUP[i % sizeof CZ_SETUP];
+    cz.hot = 0;
+}
 static void cos_mode(uint32_t m)
 {
     if (m == CM_PROJ && cz.mode != CM_PROJ) { cz.slot = proj_cur_slot() < 4u ? (uint8_t)proj_cur_slot() : cz.slot; cos_proj_scan(); }
@@ -2474,7 +2597,7 @@ static int cos_on_st2(void);
 static int cos_keys_ui(void)
 {
     return cz.mode == CM_HOME || cos_on_st2() || (cz.mode == CM_TRIG && !cz.si) || cz.mode == CM_KEY || cz.mode == CM_PROJ || cz.mode == CM_DRUMS || (cz.mode == CM_GEN && cos_kit()) ||
-           ((fm1_in.buttons >> panel.btn[B_SCL]) & 1u);
+           ((fm1_in.buttons >> panel.btn[B_SCL]) & 1u) || cz.gl_down;   /* (0.21.0: GLO held, the SETUP list's) */
 }
 
 /* the sound just loaded, on the top line: its name (engine: name when it fits) */
@@ -2645,6 +2768,8 @@ static __attribute__((noinline)) void cos_input(void)
 {
     cos_remote_poll();                                   /* (0.9.5: the phone's, the IDLE screen up or not) */
     cos_drm_poll();                                      /* (0.13.0) DRUMS: the rolls and the REPEAT held */
+    sir_pc = (uint8_t)cos_key();                         /* (0.21.0) the SIREN in the song's key (cosfx.c) */
+    cos_ann_poll();                                      /* (0.21.0) the screen reader: pages, knobs */
     cos_key_poll();                                      /* (0.20.0: before the IDLE screen's gate: a key from the
                                                          * Syntakt's CC 107 lands on its bar with the FM-1 untouched) */
     mo_ext = (uint8_t)(favorites.factory[15][3] & ((1u << NTRK) - 1u));   /* (0.13.0) GLO > MIDI 2 SOUND EXT */
@@ -2718,6 +2843,17 @@ static __attribute__((noinline)) void cos_input(void)
         else if (b == B_SCL) { cz.scl_down = 1; cz.scl_used = 0; }   /* (its tap acts when let go: held, it is a shift) */
         else if (b == B_EDIT) { cz.ed_down = 1; cz.ed_used = 0; }    /* (the same: held, PRESETS steps engines) */
         else if (b == B_SAVE) { cz.sv_down = 1; cz.sv_used = 0; }    /* (the same: held, OCT+ KEEP / OCT- BACK) */
+        else if (b == B_GLO) {                           /* (0.21.0) held: the SETUP list; a tap, let go: GLO's next page */
+            int at = cos_setup_at();
+            cz.gl_down = 1; cz.gl_used = 0; cz.gl_ms = fm1_ms;
+            cz.gl_pick = (uint8_t)(at < 0 ? 0 : at);
+        }
+        else if (cz.gl_down && b == B_OCTUP) {           /* GLO + OCT+: the HINTS (the pages' how-to lines) */
+            cz.gl_used = 1;
+            favorites.factory[8][17] = cos_lv2 = (uint8_t)(cos_lv2 ^ LV2_HINT);
+            cz.set_ms = fm1_ms;
+            cos_say(COS_HINTS ? "HINTS ON" : "HINTS OFF");
+        }
         else if (cz.sv_down && (b == B_OCTUP || b == B_OCTDN)) { cz.sv_used = 1; cos_keep(b == B_OCTDN); }
         else if (b == B_FX) { cz.fx_down = 1; cz.fx_used = 0; cz.hot = 0; }   /* (held: the FX pad; a tap: the FX page) */
         else if (b == B_HOME) {                          /* (to HOME at once, PERFORM while held: the tempo's button, K1 BPM;
@@ -2814,6 +2950,11 @@ static __attribute__((noinline)) void cos_input(void)
         cz.sq_down = 0;
         if (!cz.sq_used && cz.mode == CM_TRIG) cos_mode(CM_TRIG);   /* (a tap on SEQ: the next way) */
     }
+    if (cz.gl_down && (((released >> panel.btn[B_GLO]) & 1u) || !((fm1_in.buttons >> panel.btn[B_GLO]) & 1u))) {   /* (let go,
+                                                         * its edge missed too) */
+        cz.gl_down = 0;
+        if (!cz.gl_used) cos_mode(CM_MIX);               /* (a tap: GLO, its next everyday page) */
+    }
     if (cz.sv_down && ((released >> panel.btn[B_SAVE]) & 1u)) {
         cz.sv_down = 0;
         if (!cz.sv_used) cos_mode(CM_PROJ);             /* (a tap: the SAVE page, as before) */
@@ -2821,6 +2962,11 @@ static __attribute__((noinline)) void cos_input(void)
     if (cz.scl_down && ((released >> panel.btn[B_SCL]) & 1u)) {
         cz.scl_down = 0;
         if (!cz.scl_used) cos_mode(CM_KEY);
+    }
+    if (cz.gl_down && (s = panel_enc(EN_SELECT)) != 0) {   /* (0.21.0) GLO held: SELECT through the SETUP list */
+        cz.gl_pick = (uint8_t)clamp((int32_t)cz.gl_pick + (s > 0 ? 1 : -1), 0, (int32_t)sizeof CZ_SETUP - 1);
+        cos_setup_go(cz.gl_pick);
+        s = 0;
     }
     if ((s = panel_enc(EN_SELECT)) != 0) {
         const cpg_t *p;
@@ -2895,7 +3041,9 @@ static __attribute__((noinline)) void cos_input(void)
         notes &= ~(1u << k);
         for (w = 0; w < 16u && WK[w] != k; w++) {}
         for (j = 0; j < 11u && BK[j] != k; j++) {}
-        if (scl_held || cz.mode == CM_KEY) {               /* the song's new key */
+        if (cz.gl_down) {                                /* (0.21.0) GLO held: white 1..10 a setup page */
+            if (w < sizeof CZ_SETUP) cos_setup_go(w);
+        } else if (scl_held || cz.mode == CM_KEY) {               /* the song's new key */
             cz.scl_used = (uint8_t)scl_held;
             cos_key_ask(k);
         } else if (cz.mode == CM_DRUMS) {
@@ -2952,6 +3100,8 @@ static __attribute__((noinline)) void cos_input(void)
                 mx_req = (uint8_t)(j == 6u ? 1u : 2u);
                 cos_say(mx_n ? "MIX STOPPED" : j == 6u ? "MIX IN" : "MIX OUT");
             }
+            else if (j == 9u && cos_home_held())         /* (0.21.0) HOME + black 10: LOCK the generators' parts */
+                cos_lv2_set(CC_LVGLK, !(cos_lv2 & LV2_LOCK));
             else if (j == 8u && cos_home_held()) {       /* (0.20.0) HOME + black 9: BASS SWAP on the bar */
                 bsw_req = 1;
                 cos_say(bsw_on ? "BASS IN NEXT BAR" : "BASS OUT NEXT BAR");
@@ -3476,7 +3626,6 @@ static void cos_head(void)
     cv_rect(0, 0, 26, 14, ((song.rec >> song.sel) & 1u) ? C_RED : C_FG);   /* (red: REC armed on the track) */
     b[0] = 'T'; b[1] = (char)('1' + song.sel % NTRK); b[2] = 0;
     cos_tx(5, 3, b, C_BG);
-    cos_tx(32, 3, CM_NAME[cz.mode], C_FG);
     {                                                    /* (0.20.0) right to left: the tempo, the key (AMIN/8A), the
                                                          * battery; the engine's name (or a short message) fitted into
                                                          * what is left, a long message over all of it */
@@ -3493,7 +3642,7 @@ static void cos_head(void)
             char m[20];
             str_cpy(m, cz.msg, 19);                      /* (a long one over the key and the tempo: 18 at most) */
             cos_up(m);
-            if (str_len(m) > 11u) { cos_tx(32 + 8 * 6, 3, m, C_RED); goto tri; }
+            if (str_len(m) > 11u) { cos_tx(32, 3, m, C_RED); goto tri; }
         }
         cos_key_label(kn, kpc, ksc);
         kx = 226 - cos_w(b) - 6;
@@ -3503,15 +3652,15 @@ static void cos_head(void)
         lo = kx - cos_w(kn) - 8;
         cos_batt_text(bt);                               /* (the battery: when it runs low, or the room is there) */
         bx = lo;
-        if (bt[0] && (cos_batt_pct() <= 15 || lo - cos_w(bt) - 8 >= 80 + 8 * 6)) {
+        if (bt[0] && cos_batt_pct() <= 20) {            /* (0.21.0: only when low, calmer) */
             cos_txr(bx, 3, bt, cos_batt_pct() <= 15 ? C_RED : C_DIM);
             lo = bx - cos_w(bt) - 8;
         }
-        room = lo - (32 + 8 * 6);
+        room = lo - 32;
         if (msg) { str_cpy(b, cz.msg, 19); cos_up(b); }
         else { str_cpy(b, trk_engp(t)->name, 9); cos_up(b); }
         while (b[0] && cos_w(b) > room) b[str_len(b) - 1u] = 0;
-        cos_tx(32 + 8 * 6, 3, b, msg ? C_RED : C_DIM);
+        cos_tx(32, 3, b, msg ? C_RED : C_DIM);
     }
 tri:
     {                                                     /* the play triangle, red while it runs */
@@ -3521,6 +3670,22 @@ tri:
     cv_rect(0, 16, 240, 1, C_DARK);
 }
 
+static int cos_setup_up(void) { return cz.gl_down && fm1_ms - cz.gl_ms >= 250u; }   /* (0.21.0: not on a tap) */
+static void cos_body_setup(void)                        /* (0.21.0) the SETUP list: two rows of five, white 1..10 */
+{
+    uint32_t i;
+    int at = cos_setup_at();
+    for (i = 0; i < sizeof CZ_SETUP; i++) {
+        const char *t = CZP_MIX[CZ_SETUP[i]].tab;
+        int32_t x = i < 5u ? 8 : 124, y = 40 + (int32_t)(i % 5u) * 18;
+        char n[4];
+        fmt_int(n, (int32_t)i + 1);
+        cos_tx(x, y, n, C_DIM);
+        if ((int)i == at) { cv_rect(x + 18, y - 2, cos_w(t) + 6, 12, C_FG); cos_tx(x + 21, y, t, C_BG); }
+        else cos_tx(x + 21, y, t, C_FG);
+    }
+    cos_txc(120, 140, CZ_LBL, "WHITE KEY OR SELECT", C_DIM);
+}
 static void cos_tabs(void)
 {
     const cpg_t *p;
@@ -3530,6 +3695,20 @@ static void cos_tabs(void)
         cv_rect(2, 20, cos_w("FX PAD") + 6, 12, C_FG);
         cos_tx(5, 22, "FX PAD", C_BG);
         cos_txr(238, 22, perf_latch_on ? "LATCH  OCT-:ALL OFF" : "HOLD  OCT+:LATCH", C_DIM);
+        return;
+    }
+    if (cos_setup_up()) {                                /* (0.21.0) GLO held: the SETUP list */
+        cv_rect(2, 20, cos_w("SETUP") + 6, 12, C_FG);
+        cos_tx(5, 22, "SETUP", C_BG);
+        cos_txr(238, 22, COS_HINTS ? "OCT+ HINTS OFF" : "OCT+ HINTS ON", C_DIM);
+        return;
+    }
+    if (cos_setup_at() >= 0) {                           /* (a setup page: SETUP and its name, nothing else) */
+        const char *t = cos_page()->tab;
+        cos_tx(2, 22, "SETUP", C_DIM);
+        cv_rect(2 + cos_w("SETUP") + 6, 20, cos_w(t) + 6, 12, C_FG);
+        cos_tx(5 + cos_w("SETUP") + 6, 22, t, C_BG);
+        cos_txr(238, 22, "GLO HOLD", C_DARK);
         return;
     }
     if (cz.mode == CM_HOME && cos_home_held()) {          /* (HOME held: the tempo's keys) */
@@ -3959,9 +4138,9 @@ static void cos_body_sound(void)
     if (cz.mode == CM_FX && cos_page()->kind == CK_GLO) {  /* DELAY, REVERB: the buses every track sends into */
         str_cpy(b, cos_page()->tab, 12);
         cos_txc(120, 52, CZ_TALL, b, C_FG);
-        cos_txc(120, 84, CZ_LBL, "ONE FOR ALL TRACKS", C_MID);
-        cos_txc(120, 100, CZ_LBL, "HOW MUCH GOES IN: SEND", C_DIM);
-        cos_txc(120, 114, CZ_LBL, "(EACH TRACK ITS OWN)", C_DIM);
+        if (COS_HINTS) cos_txc(120, 84, CZ_LBL, "ONE FOR ALL TRACKS", C_MID);
+        if (COS_HINTS) cos_txc(120, 100, CZ_LBL, "HOW MUCH GOES IN: SEND", C_DIM);
+        if (COS_HINTS) cos_txc(120, 114, CZ_LBL, "(EACH TRACK ITS OWN)", C_DIM);
         return;
     }
     if (cz.mode == CM_AMP && cos_page()->tab[0] == 'L') {   /* LFO 1, LFO 1+, LFO 2: two cycles of the shape, where it is */
@@ -4003,8 +4182,8 @@ static void cos_body_sound(void)
         str_cpy(b, trk_engp(t)->name, 16);
         cos_up(b);
         cos_txc(120, 64, CZ_TALL, b, C_FG);
-        cos_txc(120, 96, CZ_LBL, "HAS ITS OWN ENVELOPES:", C_MID);
-        cos_txc(120, 110, CZ_LBL, "SHAPE THEM ON EDIT", C_MID);
+        if (COS_HINTS) cos_txc(120, 96, CZ_LBL, "HAS ITS OWN ENVELOPES:", C_MID);
+        if (COS_HINTS) cos_txc(120, 110, CZ_LBL, "SHAPE THEM ON EDIT", C_MID);
         return;
     }
     if (cz.mode == CM_AMP && cz.tab[CM_AMP] == 0u) {
@@ -4037,8 +4216,8 @@ static void cos_body_sound(void)
             cos_txc(120, 142, CZ_LBL, su ? "HELD: SUSTAIN, THEN RELEASE" : "SUSTAIN OFF: ONE SHOT", C_DIM);
         } else if (cos_page()->id[0] == CC_DE0 + DE_SDL) {
             cos_txc(120, 88, CZ_LBL, "THIS DRUM'S OWN SENDS", C_MID);
-            cos_txc(120, 104, CZ_LBL, "KIT: AS FX > SEND (THE KIT'S)", C_DIM);
-            cos_txc(120, 118, CZ_LBL, "0: DRY (THE KICK ON ITS OWN)", C_DIM);
+            if (COS_HINTS) cos_txc(120, 104, CZ_LBL, "KIT: AS FX > SEND (THE KIT'S)", C_DIM);
+            if (COS_HINTS) cos_txc(120, 118, CZ_LBL, "0: DRY (THE KICK ON ITS OWN)", C_DIM);
         } else {
             cos_txc(120, 96, CZ_LBL, "STRIKE A DRUM'S KEY TO EDIT IT", C_DIM);
         }
@@ -4265,7 +4444,7 @@ static void cos_body_proj(void)
         char sb[28] = "SONG 1 OF 8: 32 SLOTS";
         sb[5] = (char)('1' + song_cur % 8u);
         cos_txc(120, 126, CZ_LBL, sb, C_MID);
-        cos_txc(120, 136, CZ_LBL, "KNOB 1 / W9-16: OTHER SONGS", C_DIM);
+        if (COS_HINTS) cos_txc(120, 136, CZ_LBL, "KNOB 1 / W9-16: OTHER SONGS", C_DIM);
         str_cpy(sb, "NAME: ", sizeof sb);
         str_cpy(sb + 6, proj_name_buf()[0] ? proj_name_buf() : "NEW ON SAVE", sizeof sb - 6);
         cos_txc(120, 114, CZ_LBL, sb, C_FG);
@@ -4292,7 +4471,7 @@ static void cos_body_fxpad(void)
     static const char *const WN[16] = {"RPT 1/8", "RPT 1/16", "RPT 1/32", "GATE1/16", "GATE 1/8", "TAPESTOP", "GLITCH",
                                        "LPF", "HPF", "DRIVE", "CRUSH", "DLYTHROW", "REV WASH", "FREEZE", "HP RISER",
                                        "NOISE UP"};
-    static const char *const BN[5] = {"KICK", "LOWS", "DRUM", "LP3", "LP7"};
+    static const char *const BN[5] = {"KICK", "LOWS", "DRUM", "SIREN", "LASER"};   /* (0.21.0: the sirens) */
     uint32_t i;
     int32_t x;
     char b[4];
@@ -4305,17 +4484,17 @@ static void cos_body_fxpad(void)
         if (act) cv_rect(x + 18, y - 2, cos_w(WN[i]) + 4, 11, C_RED);
         cos_tx(x + 20, y, WN[i], act ? C_BG : C_FG);
     }
-    cos_tx(2, 132, "BLACK", C_DIM);                      /* the black keys: 1..6 the tracks muted, then the five */
+    cos_tx(2, 132, "BLACK", C_DIM);                      /* the black keys: 1..6 the tracks THROWN (0.21.0), the five */
     for (i = 0, x = 44; i < 6u; i++, x += 10) {
         int act = cos_fx_on(CFX_B[i]);
         b[0] = (char)('1' + i); b[1] = 0;
         if (act) cv_rect(x - 1, 130, 9, 11, C_RED);
         cos_tx(x, 132, b, act ? C_BG : C_MID);
     }
-    cos_tx(x + 2, 132, "MUTE", C_DIM);
+    cos_tx(x + 2, 132, "THROW", C_DIM);
     {                                                    /* (7 .. 11 after it, on to the next line when the row is full) */
         int32_t y = 132;
-        x += 2 + cos_w("MUTE") + 8;
+        x += 2 + cos_w("THROW") + 8;
         for (i = 0; i < 5u; i++) {
             int act = cos_fx_on(CFX_B[6u + i]);
             char n[12];
@@ -4348,8 +4527,8 @@ static void cos_body_master(void)
 {
     cos_tx(8, 40, "IN>COMP>LEVEL>DRIVE>LIMIT", C_MID);
     cos_gr_meter(58, "COMP GAIN REDUCTION", comp_gr, mc_amt != 0u);
-    cos_tx(8, 100, "SC HPF: NO KICK PUMPING", C_DIM);
-    cos_tx(8, 112, "MIX UNDER 100: PARALLEL", C_DIM);
+    if (COS_HINTS) cos_tx(8, 100, "SC HPF: NO KICK PUMPING", C_DIM);
+    if (COS_HINTS) cos_tx(8, 112, "MIX UNDER 100: PARALLEL", C_DIM);
     cos_tx(8, 124, mc_amt ? "MAKEUP: AUTO LV OFF (LIMIT)" : "COMP OFF: NOT IN THE CHAIN", C_DIM);
 }
 /* GLO > LIMIT: its gain reduction now (the envelope over the ceiling) */
@@ -4358,10 +4537,10 @@ static void cos_body_lim(void)
     int32_t gr = lim_env > lim_t ? comp_lg2((uint32_t)lim_env) - comp_lg2((uint32_t)lim_t) : 0;
     cos_tx(8, 40, "DRIVE>LIMIT>SAT>OUT", C_MID);
     cos_gr_meter(58, "LIMIT GAIN REDUCTION", gr, 1);
-    cos_tx(8, 88, "CEILING: THE PEAK OUT, DBFS", C_DIM);
-    cos_tx(8, 100, "DRIVE: HARDER INTO CEILING", C_DIM);
-    cos_tx(8, 112, "SAT: OFF CLEAN; ON A WARM", C_DIM);
-    cos_tx(8, 124, "CLIP, SET WHEN YOU WANT IT", C_DIM);
+    if (COS_HINTS) cos_tx(8, 88, "CEILING: THE PEAK OUT, DBFS", C_DIM);
+    if (COS_HINTS) cos_tx(8, 100, "DRIVE: HARDER INTO CEILING", C_DIM);
+    if (COS_HINTS) cos_tx(8, 112, "SAT: OFF CLEAN; ON A WARM", C_DIM);
+    if (COS_HINTS) cos_tx(8, 124, "CLIP, SET WHEN YOU WANT IT", C_DIM);
 }
 
 /* FX > RUMBLE: what it is, and its level now (a meter of the return's peak, the kick's pump in it) */
@@ -4392,9 +4571,9 @@ static void cos_body_rumble(void)
     cv_frame(8, 70, 164, 12, C_DIM);
     if (w) cv_rect(10, 72, w, 8, C_RED);
     cos_tx(180, 72, rmb_v[0] ? "ON" : "OFF", rmb_v[0] ? C_FG : C_DIM);
-    cos_tx(8, 100, "DUCK: DOWN AT THE KICK,", C_DIM);
-    cos_tx(8, 112, "UP INTO THE OFFBEAT", C_DIM);
-    cos_tx(8, 124, "KICK KILL: THE TAIL RINGS OUT", C_DIM);
+    if (COS_HINTS) cos_tx(8, 100, "DUCK: DOWN AT THE KICK,", C_DIM);
+    if (COS_HINTS) cos_tx(8, 112, "UP INTO THE OFFBEAT", C_DIM);
+    if (COS_HINTS) cos_tx(8, 124, "KICK KILL: THE TAIL RINGS OUT", C_DIM);
 }
 
 /* GLO > LINK 2 / 3's page: what the macros send and take */
@@ -4419,7 +4598,7 @@ static void cos_body_link2(void)
         str_cpy(b, "MORPH A-B: CC ", sizeof b); fmt_int(b + str_len(b), cos_mo_cc - 1u);
         cos_tx(8, 118, b, C_MID);
     }
-    cos_tx(8, 132, "IN: MIDI JACK  OUT: USB, BT", C_DIM);
+    if (COS_HINTS) cos_tx(8, 132, "IN: MIDI JACK  OUT: USB, BT", C_DIM);
 }
 
 /* (0.18.0) SAVE > START: what the STYLE puts on the tracks, how to load it */
@@ -4442,7 +4621,7 @@ static void cos_body_start(void)
     else b[n] = 0;
     cos_tx(8, 80, b, qs_keep ? C_RED : C_DIM);
     cos_tx(8, 96, qs_pend ? "ON THE NEXT BAR ..." : "OCT+ LOADS; AGAIN: ANOTHER", qs_pend ? C_RED : C_FG);
-    cos_tx(8, 108, "REC: THE MUSIC BEFORE IT", C_DIM);
+    if (COS_HINTS) cos_tx(8, 108, "REC: THE MUSIC BEFORE IT", C_DIM);
 }
 
 /* (0.17.0) GLO > SYNTAKT: what comes in on the jack now (the cable, its clock, PLAY, its last pattern) and what to set
@@ -4472,13 +4651,13 @@ static void cos_body_syntakt(void)
             cos_tx(8, 62, b, C_MID);
         } else cos_tx(8, 62, cos_pc_ch ? "PATTERN: NONE YET" : "PATTERNS: NOT FOLLOWED", C_DIM);
     }
-    cos_tx(8, 80, "ON THE SYNTAKT, MIDI CONFIG:", C_FG);
-    cos_tx(8, 92, "SYNC: CLOCK SEND, TRANSPORT", C_DIM);
-    cos_tx(8, 102, " SEND, PRG CH SEND: ON", C_DIM);
+    if (COS_HINTS) cos_tx(8, 80, "ON THE SYNTAKT, MIDI CONFIG:", C_FG);
+    if (COS_HINTS) cos_tx(8, 92, "SYNC: CLOCK SEND, TRANSPORT", C_DIM);
+    if (COS_HINTS) cos_tx(8, 102, " SEND, PRG CH SEND: ON", C_DIM);
     str_cpy(b, "CHANNELS: PROG CHG OUT CH ", sizeof b); fmt_int(n, cos_pc_ch ? cos_pc_ch : 15); str_cpy(b + str_len(b), n, 4);
-    cos_tx(8, 114, b, C_DIM);
-    cos_tx(8, 124, "PORT CONFIG: OUT PORT MIDI", C_DIM);
-    cos_tx(8, 136, "AUDIO: FM-1 OUT -> INPUT L/R", C_DIM);
+    if (COS_HINTS) cos_tx(8, 114, b, C_DIM);
+    if (COS_HINTS) cos_tx(8, 124, "PORT CONFIG: OUT PORT MIDI", C_DIM);
+    if (COS_HINTS) cos_tx(8, 136, "AUDIO: FM-1 OUT -> INPUT L/R", C_DIM);
 }
 
 /* (0.17.0) GLO > SYNTAKT's knobs: SYNTAKT, PATTERNS, PAT BARS, PC CH. ON: the FM-1 follows the Syntakt (CLOCK TRS: its tempo, PLAY and STOP; its patterns
@@ -4563,8 +4742,8 @@ static void cos_body_syntakt2(void)
     cos_tx(8, 74, cos_st2 & ST2_HOLD ? "HOLD: MIDI NOTES KEEP VOICES" : "HOLD OFF: VOICES SHARED", C_DIM);
     cos_tx(8, 86, ST2_TOUCH(cos_st2) ? "TOUCH: VEL + AT -> BRIGHT" : "TOUCH OFF", C_DIM);
     cos_tx(8, 104, "WHITE 1-6: HAND A TRACK BACK", C_FG);
-    cos_tx(8, 116, "S: THE SYNTAKT  F: THE FM-1", C_DIM);
-    cos_tx(8, 128, "MIDI TRACK: CHAN 1-6, PROG", C_DIM);
+    if (COS_HINTS) cos_tx(8, 116, "S: THE SYNTAKT  F: THE FM-1", C_DIM);
+    if (COS_HINTS) cos_tx(8, 128, "MIDI TRACK: CHAN 1-6, PROG", C_DIM);
 }
 
 /* (0.20.0) GLO > STAGE: the phrase now (large), the lock, the moves on HOME; STAGE 2: MONO BASS */
@@ -4572,10 +4751,10 @@ static void cos_body_stage(void)
 {
     char b[32];
     uint32_t ph = lv_phrase();
-    if (cos_page()->id[0] == CC_LVMONO) {
+    if (cos_page()->id[0] == CC_LVMONO) {                /* (0.21.0: one line each, what is on) */
         cos_tx(8, 40, LV_MONO(cos_lv) ? "MONO BASS ON" : "MONO BASS OFF", LV_MONO(cos_lv) ? C_FG : C_DIM);
-        cos_tx(8, 56, "BELOW IT: LEFT AND RIGHT AS ONE", C_DIM);
-        cos_tx(8, 68, "THE LOW END SOLID IN A CLUB", C_DIM);
+        if (COS_HINTS) cos_tx(8, 56, "GLIDE: MOD SRC RAMP / WANDR", C_DIM);
+        cos_tx(8, 72, cos_lv2 & LV2_LOCK ? "LOCKED" : "GENERATORS FREE", cos_lv2 & LV2_LOCK ? C_RED : C_DIM);
         return;
     }
     if (song.playing) {
@@ -4588,21 +4767,21 @@ static void cos_body_stage(void)
     cos_px(8, 36, b, (bar_n % ph) + 1u == ph && song.playing ? C_RED : C_FG, CZ_TALL);
     cos_tx(8, 62, cos_lv & LV_LOCK ? "LIVE LOCK ON" : "LIVE LOCK OFF", cos_lv & LV_LOCK ? C_RED : C_DIM);
     cos_tx(8, 76, cos_lv & LV_PHQ ? "CHANGES ON THE PHRASE" : "CHANGES ON THE BAR", C_DIM);
-    cos_tx(8, 94, "HOME+PLAY  DOWNBEAT", C_MID);
-    cos_tx(8, 106, "HOME+B7/B8 MIX IN / OUT", C_MID);
-    cos_tx(8, 118, "HOME+B9    BASS SWAP", C_MID);
+    if (COS_HINTS) cos_tx(8, 94, "HOME+PLAY  DOWNBEAT", C_MID);
+    if (COS_HINTS) cos_tx(8, 106, "HOME+B7/B8 MIX IN / OUT", C_MID);
+    if (COS_HINTS) cos_tx(8, 118, "HOME+B9    BASS SWAP", C_MID);
 }
 
 /* GLO > LINK: what the PROGRAM CHANGEs do */
 static void cos_body_link(void)
 {
     cos_tx(8, 40, "PC IN: PATTERN TO SECTION", C_FG);
-    cos_tx(8, 52, "1 5 9 13 A  2 6 10 14 B", C_DIM);
-    cos_tx(8, 64, "3 7 11 15 C  4 8 12 16 D", C_DIM);
+    if (COS_HINTS) cos_tx(8, 52, "1 5 9 13 A  2 6 10 14 B", C_DIM);
+    if (COS_HINTS) cos_tx(8, 64, "3 7 11 15 C  4 8 12 16 D", C_DIM);
     cos_tx(8, 82, "PC OUT: A SECTION SENT", C_FG);
     cos_tx(8, 100, "VJ CH: EVENTS AS NOTES", C_FG);
-    cos_tx(8, 112, "60 BREAK 61 BUILD 62 DROP", C_DIM);
-    cos_tx(8, 124, "63 FILL 64-67 A-D CC20", C_DIM);
+    if (COS_HINTS) cos_tx(8, 112, "60 BREAK 61 BUILD 62 DROP", C_DIM);
+    if (COS_HINTS) cos_tx(8, 124, "63 FILL 64-67 A-D CC20", C_DIM);
 }
 
 /* GLO > SYSTEM: what TRACKS and LOAD do */
@@ -4613,14 +4792,14 @@ static void flash_say_none(char *b);
 static void cos_body_sys(void)
 {
     cos_tx(8, 38, "TRACKS: 4, 5 OR 6 PLAYING", C_FG);
-    cos_tx(8, 52, "LOAD: ECO 4, FULL 8 VOICES", C_DIM);
+    if (COS_HINTS) cos_tx(8, 52, "LOAD: ECO 4, FULL 8 VOICES", C_DIM);
     {                                                    /* the audio's load (voice.c load_diag: MENU > ABOUT's) */
         char b[40], n[12];
         str_cpy(b, "CPU ", sizeof b); fmt_int(n, (int32_t)((song.cpu_q8 * 100u) >> 8)); str_cpy(b + str_len(b), n, 8);
         str_cpy(b + str_len(b), "% PEAK ", 9); fmt_int(n, (int32_t)load_diag.peak); str_cpy(b + str_len(b), n, 8);
         str_cpy(b + str_len(b), "% LATE ", 9); fmt_int(n, (int32_t)load_diag.late); str_cpy(b + str_len(b), n, 8);
         cos_tx(8, 66, b, load_diag.late ? C_RED : C_MID);
-        cos_tx(8, 80, "BT MIDI: A BLE-MIDI LINK", C_DIM);
+        if (COS_HINTS) cos_tx(8, 80, "BT MIDI: A BLE-MIDI LINK", C_DIM);
         {                                                /* the battery: the estimate, its volts and the ADC's reading */
             int32_t mv = cos_batt_mv();
             cos_batt_text(n);
@@ -4660,6 +4839,7 @@ static void cos_scene(void)
     cos_head();
     cos_tabs();
     if (cz.fx_down) { cos_body_fxpad(); goto dials; }
+    if (cos_setup_up()) { cos_body_setup(); goto dials; }
     switch (cz.mode) {
     case CM_HOME: cos_body_home(); break;
     case CM_TRIG: cos_body_trig(); break;
@@ -4708,7 +4888,7 @@ dials:
 /* the splash (ui_draw.c draw_splash / splash_write under COS_SLIM; main.c's boot loop calls it every ~4 ms for
  * SPL_WRITE + SPL_HOLD ms): black, a few still stars, the name 2x, the version, a 16-block bar filling like a pattern
  * (the block being filled red), READY. Drawn whole once, then only the bar's strip when a block fills */
-#define COS_VERSION "0.20.0"
+#define COS_VERSION "0.21.0"
 static void cos_px2(int32_t x, int32_t y, const char *s, uint16_t c)      /* (the face 2 x 2) */
 {
     int32_t r, b, b0;
