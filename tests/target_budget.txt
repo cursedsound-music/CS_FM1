@@ -3,6 +3,8 @@
 # Rewritten by BUDGET_UPDATE=1. (cursed-os 0.18.4: taken again from the CI build of 895e083: its engines, the drums' cubic
 # upsampling and stereo, the master's dither; the static count weighs the cubic's nested loop in dx_run x4)
 # (0.19.0: from the release build of 36ee310: add_render with MODAL, add_strike new, mod_begin with TOUCH)
+# (0.21.0: dly_lo from the CI build of 48bee9a: DELAY 3's BLUR, four allpasses and a low-pass in the echo's loop;
+# on the FM-1, six tracks, the delay and BLUR at most: CPU 67-75 %)
 add_strike 17
 analog_render 603
 phase_render 108
@@ -45,7 +47,7 @@ rev_spring 137
 dist_amp 84
 dx_hands_step 36
 drw_dust 29
-dly_lo 2351
+dly_lo 2955
 animal_render 731
 string_render 220
 add_render 325
