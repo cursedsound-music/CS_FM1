@@ -6,6 +6,8 @@
     "drums",
     "chords"
   ],
+  "play": "https://cursedsound-music.github.io/CS_FM1/",
+  "editor": "https://cursedsound-music.github.io/CS_FM1/webapp/editor/",
   "cheat": "https://github.com/cursedsound-music/CS_FM1/blob/main/docs/GUIDE.md#cheat-sheet",
   "image": "docs/guide/02_home_playing.png",
   "color": "#E0242E",
